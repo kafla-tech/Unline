@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniLine — Complete Website, Mobile App & Design System</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Studio Bar: Switch Product (Website / Mobile App / Design System), Role & Theme -->
+  <header class="studio-bar">
+    <div class="brand">
+      <div class="brand-mark" id="brandLogoSlot"></div>
+      <div>
+        <div class="brand-name">UniLine</div>
+        <span class="brand-sub">UNIVERSITY, IN ONE LINE</span>
+      </div>
+    </div>
+
+    <div class="studio-controls">
+      <div class="segmented" role="tablist" aria-label="Product switcher">
+        <button data-mode-btn="web" class="active" onclick="setMode('web')">◫ Website (14)</button>
+        <button data-mode-btn="app" onclick="setMode('app')">📱 Mobile App (15)</button>
+        <button data-mode-btn="system" onclick="setMode('system')">✦ Design System</button>
+      </div>
+
+      <div class="role-pill-group" role="group" aria-label="Role switcher">
+        <button class="role-pill active" data-role-btn="student" onclick="setRole('student')">Student</button>
+        <button class="role-pill" data-role-btn="teacher" onclick="setRole('teacher')">Teacher</button>
+        <button class="role-pill" data-role-btn="admin" onclick="setRole('admin')">Admin</button>
+      </div>
+
+      <button class="theme-btn" onclick="toggleTheme()">
+        <span id="themeLabel">☼ Light</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Product Views -->
+  <section id="section-web" class="view-section active"></section>
+  <section id="section-app" class="view-section"></section>
+  <section id="section-system" class="view-section"></section>
+
+  <!-- Global Modal -->
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+    <div id="modalContent" class="modal-box"></div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="./data.js"></script>
+  <script src="./web.js"></script>
+  <script src="./mobile.js"></script>
+  <script src="./system.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0A0D16;
+  --bg-glow-1: rgba(37, 56, 93, 0.52);
+  --bg-glow-2: rgba(99, 230, 194, 0.08);
+  --dot-color: rgba(143, 155, 177, 0.14);
+  --sidebar: #111725;
+  --card: #151E2D;
+  --card-hover: #1A2538;
+  --secondary: #1A2638;
+  --border: #273247;
+  --border-strong: #374868;
+  --text: #F3F6FF;
+  --muted: #8F9BB1;
+  --mint: #63E6C2;
+  --mint-bg: rgba(99, 230, 194, 0.14);
+  --mint-border: rgba(99, 230, 194, 0.34);
+  --blue: #6B91FF;
+  --blue-bg: rgba(107, 145, 255, 0.15);
+  --purple: #A58BFF;
+  --purple-bg: rgba(165, 139, 255, 0.15);
+  --coral: #FF8C91;
+  --coral-bg: rgba(255, 140, 145, 0.15);
+  --yellow: #F3CB75;
+  --yellow-bg: rgba(243, 203, 117, 0.15);
+  --on-accent: #07141A;
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Crafted Light Theme — Crisp high-contrast daylight palette */
+html:not(.dark) {
+  --bg: #EEF3F9;
+  --bg-glow-1: rgba(173, 206, 255, 0.48);
+  --bg-glow-2: rgba(11, 150, 119, 0.10);
+  --dot-color: rgba(100, 116, 139, 0.16);
+  --sidebar: #FFFFFF;
+  --card: #FFFFFF;
+  --card-hover: #F8FBFF;
+  --secondary: #F2F6FC;
+  --border: #D2DDEC;
+  --border-strong: #B4C5DC;
+  --text: #0F1A2E;
+  --muted: #52637D;
+  --mint: #0B9677;
+  --mint-bg: rgba(11, 150, 119, 0.12);
+  --mint-border: rgba(11, 150, 119, 0.34);
+  --blue: #2E5CE6;
+  --blue-bg: rgba(46, 92, 230, 0.11);
+  --purple: #6E4AE8;
+  --purple-bg: rgba(110, 74, 232, 0.11);
+  --coral: #D93D4C;
+  --coral-bg: rgba(217, 61, 76, 0.11);
+  --yellow: #B87809;
+  --yellow-bg: rgba(184, 120, 9, 0.13);
+  --on-accent: #FFFFFF;
+  --shadow-card: 0 8px 24px rgba(15, 26, 46, 0.06);
+}
+
+@layer base {
+  body {
+    font-family: "DM Sans", system-ui, sans-serif;
+    background:
+      radial-gradient(ellipse 65% 40% at 72% -8%, var(--bg-glow-1) 0%, transparent 65%),
+      radial-gradient(ellipse 40% 35% at 10% 10%, var(--bg-glow-2) 0%, transparent 60%),
+      radial-gradient(var(--dot-color) 1px, transparent 1px),
+      var(--bg);
+    background-size: auto, auto, 24px 24px, auto;
+    color: var(--text);
+    min-height: 100vh;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Manrope", system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+}
+
+.uni-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+}
+
+.uni-secondary {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.uni-input {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.uni-input::placeholder {
+  color: var(--muted);
+}
+.uni-input:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px var(--mint-bg);
+}
+
+.uni-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12.5px;
+}
+.uni-table thead {
+  background: var(--secondary);
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.uni-table th {
+  padding: 12px 14px;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.uni-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.uni-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.uni-table tbody tr:hover {
+  background: var(--card-hover);
+}
+
+/* Animated Metro Rail Signal */
+@keyframes metroSignal {
+  0% { transform: translateY(-24px); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(340px); opacity: 0; }
+}
+.metro-rail-animated {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--mint) 0%, var(--blue) 45%, var(--purple) 78%, var(--yellow) 100%);
+}
+.metro-rail-animated::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 6px;
+  height: 28px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, transparent, #ffffff, var(--mint));
+  box-shadow: 0 0 12px var(--mint);
+  animation: metroSignal 4.2s ease-in-out infinite;
+}
+
+/* Signature White "Проездной" Metro Pass Ticket */
+.pass-ticket {
+  border-radius: 24px;
+  background: #FFFFFF;
+  color: #101828;
+  overflow: hidden;
+  border: 1px solid #D2DDEC;
+  box-shadow: 0 22px 52px rgba(10, 13, 22, 0.28);
+}
+.pass-ticket-perf {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+}
+.pass-ticket-perf::before,
+.pass-ticket-perf::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--perf-bg, var(--bg));
+}
+.pass-ticket-perf::before { left: -11px; }
+.pass-ticket-perf::after { right: -11px; }
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--mint); }

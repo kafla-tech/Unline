@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">UniLine</string>
+    <string name="app_subtitle">University Management System</string>
+    <string name="login_title">Sign in to UniLine</string>
+    <string name="username_or_email">Username or Email</string>
+    <string name="password">Password</string>
+    <string name="server_url">API Server URL</string>
+    <string name="sign_in">Sign In</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_schedule">Schedule</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_notifications">Alerts</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_groups">Groups</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_users">Users</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="mode_line">Metro Line</string>
+    <string name="mode_table">Table</string>
+    <string name="you_are_here">YOU ARE HERE</string>
+    <string name="no_trains_today">No trains running today. Enjoy your rest!</string>
+    <string name="break_label">Break</string>
+    <string name="offline_banner">OFFLINE MODE — showing cached data</string>
+    <string name="grades_title">Grades</string>
+    <string name="attendance_title">Attendance</string>
+    <string name="notes_title">Personal Notes</string>
+    <string name="announcements_title">Announcements</string>
+    <string name="qr_checkin_title">QR Attendance Check-in</string>
+    <string name="qr_checkin_button">Check In</string>
+    <string name="retry">Retry</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+</resources>

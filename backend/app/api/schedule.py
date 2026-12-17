@@ -12,13 +12,17 @@ from app.database.session import get_academic_db
 from app.models.academic import (
     Classroom,
     ClassroomType,
+    Group,
     LessonType,
     NotificationType,
     ScheduleException,
     ScheduleExceptionType,
     ScheduleTemplate,
+    Semester,
     Student,
+    Subject,
     Teacher,
+    TeacherSubject,
     TeachingAssignment,
     WeekParity,
 )
@@ -67,6 +71,17 @@ class ScheduleExceptionIn(BaseModel):
     new_classroom_id: Optional[uuid.UUID] = None
     new_teacher_id: Optional[uuid.UUID] = None
     reason: str = Field(..., min_length=3, max_length=255)
+
+
+class RoomBookingIn(BaseModel):
+    classroom_id: uuid.UUID
+    group_id: uuid.UUID
+    subject_id: uuid.UUID
+    booking_date: date
+    start_time: time
+    end_time: time
+    lesson_type: LessonType = LessonType.PRACTICE
+    note: Optional[str] = Field(default=None, max_length=240)
 
 
 def _serialize_template(tpl: ScheduleTemplate, target_date: Optional[date] = None) -> dict:
@@ -142,20 +157,31 @@ def get_schedule(
     target_date: Optional[date] = None,
     lesson_type: Optional[LessonType] = None,
     search: Optional[str] = None,
+    only_mine: bool = False,
+    all_rooms: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_academic_db),
 ):
     q = db.query(ScheduleTemplate).filter(ScheduleTemplate.is_active.is_(True))
+    current_teacher_id: Optional[uuid.UUID] = None
 
-    # Auto-scope for student/teacher if no explicit filter provided
-    if current_user.role == UserRole.STUDENT and not group_id:
+    # Strict RBAC scope: students may ONLY access their own group's schedule
+    if current_user.role == UserRole.STUDENT:
         st = db.query(Student).filter(Student.auth_user_id == current_user.id).first()
-        if st and st.current_group_id:
-            group_id = st.current_group_id
-    elif current_user.role == UserRole.TEACHER and not teacher_id and not group_id:
+        if not st or not st.current_group_id:
+            return []
+        if group_id and group_id != st.current_group_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Students cannot view schedules of other groups",
+            )
+        group_id = st.current_group_id
+    elif current_user.role == UserRole.TEACHER:
         tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
         if tc:
-            teacher_id = tc.id
+            current_teacher_id = tc.id
+            if only_mine or (not all_rooms and not teacher_id and not group_id and not classroom_id):
+                teacher_id = tc.id
 
     if group_id:
         q = q.filter(ScheduleTemplate.group_id == group_id)
@@ -177,7 +203,12 @@ def get_schedule(
         q = q.filter(ScheduleTemplate.lesson_type == lesson_type)
 
     templates = q.order_by(ScheduleTemplate.day_of_week, ScheduleTemplate.start_time).all()
-    serialized = [_serialize_template(t, target_date) for t in templates]
+    serialized = []
+    for t in templates:
+        item = _serialize_template(t, target_date)
+        if current_teacher_id is not None:
+            item["is_my_lesson"] = t.teacher_id == current_teacher_id
+        serialized.append(item)
 
     if search:
         term = search.strip().lower()
@@ -545,3 +576,239 @@ def export_schedule_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": "attachment; filename=uniline_schedule.pdf"},
     )
+
+
+@router.post("/book-room", status_code=status.HTTP_201_CREATED)
+def book_classroom(
+    payload: RoomBookingIn,
+    request: Request,
+    current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.TEACHER)),
+    db: Session = Depends(get_academic_db),
+):
+    if payload.end_time <= payload.start_time:
+        raise HTTPException(status_code=400, detail="End time must be after start time")
+
+    dow = payload.booking_date.isoweekday()
+    if dow > 6:
+        raise HTTPException(status_code=400, detail="Sunday bookings are not available — pick Mon–Sat")
+
+    room = db.query(Classroom).filter(Classroom.id == payload.classroom_id, Classroom.is_active.is_(True)).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+    grp = db.query(Group).filter(Group.id == payload.group_id).first()
+    if not grp:
+        raise HTTPException(status_code=404, detail="Group not found")
+    subj = db.query(Subject).filter(Subject.id == payload.subject_id).first()
+    if not subj:
+        raise HTTPException(status_code=404, detail="Subject not found")
+
+    if current_user.role == UserRole.TEACHER:
+        tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
+        if not tc:
+            raise HTTPException(status_code=403, detail="Teacher profile not found")
+        teaches_group = (
+            db.query(TeachingAssignment)
+            .filter(TeachingAssignment.teacher_id == tc.id, TeachingAssignment.group_id == grp.id)
+            .first()
+        )
+        spec_sids = {
+            ts.subject_id for ts in db.query(TeacherSubject).filter(TeacherSubject.teacher_id == tc.id).all()
+        }
+        teaches_subject = (subj.id in spec_sids) if spec_sids else bool(
+            db.query(TeachingAssignment)
+            .filter(TeachingAssignment.teacher_id == tc.id, TeachingAssignment.subject_id == subj.id)
+            .first()
+        )
+        if not (teaches_group and teaches_subject):
+            raise HTTPException(status_code=403, detail="You can only book rooms for your own group and subject")
+    else:
+        tc = db.query(Teacher).first()
+        if not tc:
+            raise HTTPException(status_code=400, detail="No teacher available")
+
+    # Check if teacher already has an active slot for this same group+subject at overlapping time -> move room
+    existing_same = (
+        db.query(ScheduleTemplate)
+        .filter(
+            ScheduleTemplate.is_active.is_(True),
+            ScheduleTemplate.teacher_id == tc.id,
+            ScheduleTemplate.group_id == grp.id,
+            ScheduleTemplate.subject_id == subj.id,
+            ScheduleTemplate.day_of_week == dow,
+            ScheduleTemplate.start_time < payload.end_time,
+            ScheduleTemplate.end_time > payload.start_time,
+        )
+        .first()
+    )
+
+    # Check classroom conflict (another class occupies this room on that day & overlapping time)
+    room_conflict = (
+        db.query(ScheduleTemplate)
+        .filter(
+            ScheduleTemplate.is_active.is_(True),
+            ScheduleTemplate.classroom_id == room.id,
+            ScheduleTemplate.day_of_week == dow,
+            ScheduleTemplate.start_time < payload.end_time,
+            ScheduleTemplate.end_time > payload.start_time,
+            *([] if not existing_same else [ScheduleTemplate.id != existing_same.id]),
+        )
+        .first()
+    )
+    if room_conflict:
+        occ_subj = room_conflict.subject.name if room_conflict.subject else ""
+        occ_grp = room_conflict.group.name if room_conflict.group else ""
+        occ_tc = room_conflict.teacher.profile.full_name if (room_conflict.teacher and room_conflict.teacher.profile) else ""
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Аудитория {room.room_number} уже занята в {room_conflict.start_time.strftime('%H:%M')}–"
+                f"{room_conflict.end_time.strftime('%H:%M')}: {occ_subj} ({occ_grp}, {occ_tc})"
+            ),
+        )
+
+    clean_note = (payload.note or "").strip()
+    date_label = payload.booking_date.strftime("%d.%m.%Y")
+    time_label = f"{payload.start_time.strftime('%H:%M')}–{payload.end_time.strftime('%H:%M')}"
+    teacher_name = tc.profile.full_name if tc.profile else current_user.username
+    moved_existing = False
+
+    if existing_same:
+        old_room_label = (
+            f"{existing_same.classroom.building}, каб. {existing_same.classroom.room_number}"
+            if existing_same.classroom
+            else ""
+        )
+        existing_same.classroom_id = room.id
+        existing_same.start_time = payload.start_time
+        existing_same.end_time = payload.end_time
+        existing_same.lesson_type = payload.lesson_type
+        existing_same.description = f"[BOOKED {payload.booking_date.isoformat()}] {clean_note or 'Перенос аудитории'}"
+        db.add(
+            ScheduleException(
+                schedule_template_id=existing_same.id,
+                original_date=payload.booking_date,
+                exception_type=ScheduleExceptionType.ROOM_CHANGED,
+                new_classroom_id=room.id,
+                reason=clean_note or f"Перенос из {old_room_label} в {room.building}, каб. {room.room_number}",
+                created_by_auth_id=current_user.id,
+            )
+        )
+        tpl = existing_same
+        moved_existing = True
+    else:
+        active_sem = db.query(Semester).filter(Semester.is_active.is_(True)).first() or db.query(Semester).first()
+        if not active_sem:
+            raise HTTPException(status_code=400, detail="No active semester found")
+        tpl = ScheduleTemplate(
+            semester_id=active_sem.id,
+            subject_id=subj.id,
+            group_id=grp.id,
+            teacher_id=tc.id,
+            classroom_id=room.id,
+            day_of_week=dow,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            lesson_type=payload.lesson_type,
+            week_parity=WeekParity.ALL,
+            effective_from=active_sem.start_date,
+            effective_to=active_sem.end_date,
+            description=f"[BOOKED {payload.booking_date.isoformat()}] {clean_note or 'Бронирование аудитории'}",
+            is_active=True,
+        )
+        db.add(tpl)
+        db.flush()
+
+    notif_title = f"Аудитория {room.room_number} ({room.building}) · {subj.name}"
+    body_lines = [
+        f"Аудитория: {room.building}, каб. {room.room_number}",
+        f"Когда: {date_label} · {time_label}",
+        f"Преподаватель: {teacher_name}",
+        f"Группа: {grp.name}",
+    ]
+    if clean_note:
+        body_lines.append(f"Сообщение: {clean_note}")
+    notif_body = "\n".join(body_lines)
+
+    notify_group_students(
+        db,
+        group_id=grp.id,
+        notification_type=NotificationType.ROOM_CHANGED,
+        title=notif_title,
+        body=notif_body,
+        related_entity_type="SCHEDULE",
+        related_entity_id=tpl.id,
+    )
+    students_count = db.query(Student).filter(Student.current_group_id == grp.id).count()
+    db.commit()
+    db.refresh(tpl)
+
+    log_audit_event(
+        db,
+        actor_auth_user_id=current_user.id,
+        actor_username=current_user.username,
+        action="ROOM_BOOKED",
+        entity_type="SCHEDULE_TEMPLATE",
+        entity_id=tpl.id,
+        new_values={
+            "classroom": f"{room.building} {room.room_number}",
+            "group": grp.name,
+            "subject": subj.name,
+            "date": payload.booking_date.isoformat(),
+            "time": time_label,
+        },
+        ip_address=get_client_ip(request),
+    )
+
+    item = _serialize_template(tpl)
+    item["is_my_lesson"] = True
+    return {
+        "booking": item,
+        "notified_students": students_count,
+        "moved_existing": moved_existing,
+    }
+
+
+@router.delete("/book-room/{template_id}")
+def cancel_room_booking(
+    template_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.TEACHER)),
+    db: Session = Depends(get_academic_db),
+):
+    tpl = db.query(ScheduleTemplate).filter(ScheduleTemplate.id == template_id, ScheduleTemplate.is_active.is_(True)).first()
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    if current_user.role == UserRole.TEACHER:
+        tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
+        if not tc or tpl.teacher_id != tc.id:
+            raise HTTPException(status_code=403, detail="You can only cancel your own room bookings")
+
+    if not (tpl.description or "").startswith("[BOOKED"):
+        raise HTTPException(status_code=400, detail="Only teacher-created room bookings can be cancelled here")
+
+    room_label = f"{tpl.classroom.building}, каб. {tpl.classroom.room_number}" if tpl.classroom else ""
+    subj_name = tpl.subject.name if tpl.subject else ""
+    tpl.is_active = False
+
+    notify_group_students(
+        db,
+        group_id=tpl.group_id,
+        notification_type=NotificationType.SCHEDULE_CANCELLED,
+        title=f"Отмена брони: {room_label}",
+        body=f"Бронирование {room_label} ({tpl.start_time.strftime('%H:%M')}–{tpl.end_time.strftime('%H:%M')}, {subj_name}) отменено преподавателем.",
+        related_entity_type="SCHEDULE",
+        related_entity_id=tpl.id,
+    )
+    db.commit()
+
+    log_audit_event(
+        db,
+        actor_auth_user_id=current_user.id,
+        actor_username=current_user.username,
+        action="ROOM_BOOKING_CANCELLED",
+        entity_type="SCHEDULE_TEMPLATE",
+        entity_id=tpl.id,
+        ip_address=get_client_ip(request),
+    )
+    return {"message": "Booking cancelled"}

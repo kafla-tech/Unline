@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analytics, assignments, attendance, auth, extras, grades, schedule, university, users
+from app.api import analytics, assignments, assistant, attendance, auth, extras, grades, schedule, university, users
 from app.core.config import get_settings
 from app.database.session import init_all_databases
 
@@ -78,3 +78,4 @@ app.include_router(attendance.router, prefix=prefix)
 app.include_router(assignments.router, prefix=prefix)
 app.include_router(extras.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
+app.include_router(assistant.router, prefix=prefix)

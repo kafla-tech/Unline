@@ -19,6 +19,7 @@ from app.models.academic import (
     Student,
     Subject,
     Teacher,
+    TeacherSubject,
     TeachingAssignment,
 )
 from app.models.auth import User, UserRole
@@ -548,17 +549,34 @@ def list_subjects(
     db: Session = Depends(get_academic_db),
 ):
     q = db.query(Subject)
-    if group_id and current_user.role == UserRole.TEACHER:
+    if current_user.role == UserRole.TEACHER:
         tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
         if not tc:
             return []
-        sids = [
-            ta.subject_id
-            for ta in db.query(TeachingAssignment)
-            .filter(TeachingAssignment.teacher_id == tc.id, TeachingAssignment.group_id == group_id)
-            .all()
-        ]
-        q = q.filter(Subject.id.in_(sids))
+        spec_sids = {
+            ts.subject_id
+            for ts in db.query(TeacherSubject).filter(TeacherSubject.teacher_id == tc.id).all()
+        }
+        if group_id:
+            grp_sids = {
+                ta.subject_id
+                for ta in db.query(TeachingAssignment)
+                .filter(TeachingAssignment.teacher_id == tc.id, TeachingAssignment.group_id == group_id)
+                .all()
+            }
+            if not grp_sids:
+                return []
+            allowed_sids = (grp_sids & spec_sids) if spec_sids else grp_sids
+            if not allowed_sids:
+                allowed_sids = spec_sids
+        else:
+            allowed_sids = spec_sids or {
+                ta.subject_id
+                for ta in db.query(TeachingAssignment).filter(TeachingAssignment.teacher_id == tc.id).all()
+            }
+        if not allowed_sids:
+            return []
+        q = q.filter(Subject.id.in_(list(allowed_sids)))
     if search:
         term = f"%{search.strip()}%"
         q = q.filter((Subject.name.ilike(term)) | (Subject.code.ilike(term)))

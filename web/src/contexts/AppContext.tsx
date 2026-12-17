@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { apiRequest, AuthUser, clearTokens, getAccessToken, setTokens } from "../services/api";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { authService, clearTokens, getAccessToken, getRefreshToken, setTokens } from "../services";
+import type { AuthUser } from "../types";
 import { Lang, translations } from "../i18n/translations";
 
 interface Toast {
@@ -15,7 +17,7 @@ interface AppContextValue {
   setLang: (l: Lang) => void;
   t: (key: string) => string;
   dark: boolean;
-  toggleTheme: () => void;
+  toggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -27,36 +29,156 @@ const AppContext = createContext<AppContextValue | null>(null);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem("uniline_lang") as Lang) || "ru");
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem("uniline_theme") !== "light");
+  const [lang, setLangState] = useState<Lang>(() => {
+    const saved = localStorage.getItem("uniline_lang");
+    return saved === "kk" || saved === "en" || saved === "ru" ? saved : "ru";
+  });
+  const [dark, setDark] = useState<boolean>(() => localStorage.getItem("uniline_theme") === "dark");
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastTimersRef = useRef<number[]>([]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("uniline_theme", dark ? "dark" : "light");
   }, [dark]);
 
-  const setLang = (l: Lang) => {
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    return () => {
+      toastTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      toastTimersRef.current = [];
+    };
+  }, []);
+
+  const setLang = useCallback((l: Lang) => {
     setLangState(l);
     localStorage.setItem("uniline_lang", l);
-  };
+  }, []);
 
-  const t = (key: string) => translations[lang]?.[key] || translations.ru[key] || key;
+  const t = useCallback((key: string) => translations[lang]?.[key] || translations.ru[key] || key, [lang]);
 
-  const notify = (message: string, type: "success" | "error" | "info" = "info") => {
+  const toggleTheme = useCallback(
+    (event?: React.MouseEvent<HTMLElement>) => {
+      const nextDark = !dark;
+
+      let x = window.innerWidth - 48;
+      let y = 36;
+      if (event?.currentTarget) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        x = rect.left + rect.width / 2;
+        y = rect.top + rect.height / 2;
+      } else if (event && (event.clientX || event.clientY)) {
+        x = event.clientX;
+        y = event.clientY;
+      }
+
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const docWithTransition = document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
+      };
+
+      const spawnRing = () => {
+        const ring = document.createElement("span");
+        ring.className = "theme-wave-ring";
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        ring.style.setProperty("--wave-size", `${endRadius * 2}px`);
+        document.body.appendChild(ring);
+        window.setTimeout(() => ring.remove(), 520);
+      };
+
+      if (reduceMotion) {
+        setDark(nextDark);
+        return;
+      }
+
+      if (typeof docWithTransition.startViewTransition === "function") {
+        document.documentElement.classList.add("theme-transitioning");
+        const transition = docWithTransition.startViewTransition(() => {
+          document.documentElement.classList.toggle("dark", nextDark);
+          localStorage.setItem("uniline_theme", nextDark ? "dark" : "light");
+          flushSync(() => setDark(nextDark));
+        });
+
+        transition.ready
+          .then(() => {
+            spawnRing();
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 480,
+                easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              }
+            );
+          })
+          .catch(() => {});
+
+        transition.finished
+          .finally(() => {
+            document.documentElement.classList.remove("theme-transitioning");
+          });
+        return;
+      }
+
+      // Fallback radial wave for browsers without View Transitions API
+      const overlay = document.createElement("div");
+      overlay.style.cssText = `
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        pointer-events: none;
+        background: ${nextDark ? "#110D14" : "#F3EEE4"};
+        clip-path: circle(0px at ${x}px ${y}px);
+      `;
+      document.body.appendChild(overlay);
+      spawnRing();
+
+      const anim = overlay.animate(
+        [
+          { clipPath: `circle(0px at ${x}px ${y}px)`, opacity: 0.95 },
+          { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0.95, offset: 0.65 },
+          { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0 },
+        ],
+        { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+      );
+      window.setTimeout(() => setDark(nextDark), 220);
+      anim.onfinish = () => overlay.remove();
+    },
+    [dark]
+  );
+
+  const notify = useCallback((message: string, type: "success" | "error" | "info" = "info") => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 4000);
-  };
+    const timerId = window.setTimeout(() => {
+      setToasts((prev) => prev.filter((x) => x.id !== id));
+      toastTimersRef.current = toastTimersRef.current.filter((tId) => tId !== timerId);
+    }, 4000);
+    toastTimersRef.current.push(timerId);
+  }, []);
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     if (!getAccessToken()) {
       setUser(null);
       setLoading(false);
       return;
     }
     try {
-      const me = await apiRequest<AuthUser>("/auth/me");
+      const me = await authService.getMe();
       setUser(me);
     } catch {
       clearTokens();
@@ -64,34 +186,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     refreshUser();
-  }, []);
+  }, [refreshUser]);
 
-  const login = async (identifier: string, password: string) => {
-    const data = await apiRequest<any>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ identifier, password, device_name: "UniLine Web Portal" }),
-    });
-    setTokens(data.access_token, data.refresh_token);
-    setUser(data.user);
-    notify("Вход выполнен успешно", "success");
-  };
+  const login = useCallback(
+    async (identifier: string, password: string) => {
+      const data = await authService.login({
+        identifier,
+        password,
+        device_name: "UniLine Web Portal",
+      });
+      setTokens(data.access_token, data.refresh_token);
+      setUser(data.user);
+      notify("Вход выполнен успешно", "success");
+    },
+    [notify]
+  );
 
-  const logout = async () => {
-    const refresh = localStorage.getItem("uniline_refresh_token");
+  const logout = useCallback(async () => {
+    const refresh = getRefreshToken();
     if (refresh) {
       try {
-        await apiRequest("/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token: refresh }) });
+        await authService.logout(refresh);
       } catch {
-        // ignore
+        // ignore network errors on logout
       }
     }
     clearTokens();
     setUser(null);
-  };
+  }, []);
 
   return (
     <AppContext.Provider
@@ -102,7 +228,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLang,
         t,
         dark,
-        toggleTheme: () => setDark((d) => !d),
+        toggleTheme,
         login,
         logout,
         refreshUser,

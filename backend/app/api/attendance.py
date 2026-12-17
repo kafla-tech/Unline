@@ -16,6 +16,7 @@ from app.models.academic import (
     ScheduleTemplate,
     Student,
     Teacher,
+    TeacherSubject,
 )
 from app.models.auth import User, UserRole
 from app.security.deps import get_client_ip, get_current_user, require_roles
@@ -53,6 +54,35 @@ class QrCheckIn(BaseModel):
     qr_token: str = Field(..., min_length=16, max_length=128)
 
 
+def _teacher_allowed_subject_ids(teacher_id: uuid.UUID, db: Session) -> set[uuid.UUID]:
+    return {
+        ts.subject_id
+        for ts in db.query(TeacherSubject).filter(TeacherSubject.teacher_id == teacher_id).all()
+    }
+
+
+def _teacher_allowed_template_ids(teacher_id: uuid.UUID, db: Session) -> list[uuid.UUID]:
+    spec_sids = _teacher_allowed_subject_ids(teacher_id, db)
+    templates = db.query(ScheduleTemplate).filter(ScheduleTemplate.teacher_id == teacher_id).all()
+    if spec_sids:
+        return [t.id for t in templates if t.subject_id in spec_sids]
+    return [t.id for t in templates]
+
+
+def _assert_teacher_owns_template(tc: Optional[Teacher], tpl: Optional[ScheduleTemplate], db: Session) -> None:
+    if not tc or not tpl or tpl.teacher_id != tc.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only manage attendance for your own subjects",
+        )
+    spec_sids = _teacher_allowed_subject_ids(tc.id, db)
+    if spec_sids and tpl.subject_id not in spec_sids:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only manage attendance for your own subjects",
+        )
+
+
 @router.get("")
 def list_attendance(
     student_id: Optional[uuid.UUID] = None,
@@ -74,7 +104,9 @@ def list_attendance(
         tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
         if not tc:
             return []
-        my_tpl_ids = [t.id for t in db.query(ScheduleTemplate).filter(ScheduleTemplate.teacher_id == tc.id).all()]
+        my_tpl_ids = _teacher_allowed_template_ids(tc.id, db)
+        if not my_tpl_ids:
+            return []
         q = q.filter(AttendanceSession.schedule_template_id.in_(my_tpl_ids))
         if student_id:
             q = q.filter(AttendanceRecord.student_id == student_id)
@@ -117,17 +149,25 @@ def get_attendance_summary(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_academic_db),
 ):
+    q = db.query(AttendanceRecord).join(AttendanceSession)
     if current_user.role == UserRole.STUDENT:
         st = db.query(Student).filter(Student.auth_user_id == current_user.id).first()
         if not st:
             return {"total": 0, "present": 0, "absent": 0, "late": 0, "excused": 0, "attendance_rate": 0.0}
-        target_sid = st.id
-    else:
-        target_sid = student_id
+        q = q.filter(AttendanceRecord.student_id == st.id)
+    elif current_user.role == UserRole.TEACHER:
+        tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
+        if not tc:
+            return {"total": 0, "present": 0, "absent": 0, "late": 0, "excused": 0, "attendance_rate": 100.0}
+        my_tpl_ids = _teacher_allowed_template_ids(tc.id, db)
+        if not my_tpl_ids:
+            return {"total": 0, "present": 0, "absent": 0, "late": 0, "excused": 0, "attendance_rate": 100.0}
+        q = q.filter(AttendanceSession.schedule_template_id.in_(my_tpl_ids))
+        if student_id:
+            q = q.filter(AttendanceRecord.student_id == student_id)
+    elif student_id:
+        q = q.filter(AttendanceRecord.student_id == student_id)
 
-    q = db.query(AttendanceRecord)
-    if target_sid:
-        q = q.filter(AttendanceRecord.student_id == target_sid)
     records = q.all()
     total = len(records)
     present = sum(1 for r in records if r.status == AttendanceStatus.PRESENT)
@@ -158,8 +198,7 @@ def mark_attendance(
 
     if current_user.role == UserRole.TEACHER:
         tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
-        if not tc or tpl.teacher_id != tc.id:
-            raise HTTPException(status_code=403, detail="Cannot mark attendance for another teacher's class")
+        _assert_teacher_owns_template(tc, tpl, db)
         teacher_id = tc.id
     else:
         teacher_id = tpl.teacher_id
@@ -245,6 +284,16 @@ def update_attendance_record(
     if not rec:
         raise HTTPException(status_code=404, detail="Attendance record not found")
 
+    if current_user.role == UserRole.TEACHER:
+        tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
+        sess = rec.session
+        tpl = (
+            db.query(ScheduleTemplate).filter(ScheduleTemplate.id == sess.schedule_template_id).first()
+            if sess
+            else None
+        )
+        _assert_teacher_owns_template(tc, tpl, db)
+
     old_status = rec.status.value
     rec.status = payload.status
     if payload.confirmed_by_teacher is not None:
@@ -279,8 +328,7 @@ def generate_qr_code(
 
     if current_user.role == UserRole.TEACHER:
         tc = db.query(Teacher).filter(Teacher.auth_user_id == current_user.id).first()
-        if not tc or tpl.teacher_id != tc.id:
-            raise HTTPException(status_code=403, detail="Cannot generate QR for another teacher's class")
+        _assert_teacher_owns_template(tc, tpl, db)
         teacher_id = tc.id
     else:
         teacher_id = tpl.teacher_id

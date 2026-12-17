@@ -2,72 +2,139 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+   UniLine Design System — "Plum Ink & Green Tea"
+   Light Theme (Default): Rice Paper + Warm Porcelain + Plum Ink + Green Tea + Dusty Rose
+   ============================================================================ */
 :root {
-  --bg: #0A0D16;
-  --bg-glow-1: rgba(37, 56, 93, 0.52);
-  --bg-glow-2: rgba(99, 230, 194, 0.08);
-  --dot-color: rgba(143, 155, 177, 0.14);
-  --sidebar: #111725;
-  --card: #151E2D;
-  --card-hover: #1A2538;
-  --secondary: #1A2638;
-  --border: #273247;
-  --border-strong: #374868;
-  --text: #F3F6FF;
-  --muted: #8F9BB1;
-  --mint: #63E6C2;
-  --mint-bg: rgba(99, 230, 194, 0.14);
-  --mint-border: rgba(99, 230, 194, 0.34);
-  --blue: #6B91FF;
-  --blue-bg: rgba(107, 145, 255, 0.15);
-  --purple: #A58BFF;
-  --purple-bg: rgba(165, 139, 255, 0.15);
-  --coral: #FF8C91;
-  --coral-bg: rgba(255, 140, 145, 0.15);
-  --yellow: #F3CB75;
-  --yellow-bg: rgba(243, 203, 117, 0.15);
-  --on-accent: #07141A;
-  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color-scheme: light;
+  --bg: #F3EEE4;
+  --sidebar: #FFFCF6;
+  --card: #FFFCF6;
+  --card-hover: #F7F2E9;
+  --secondary: #EFEAE0;
+  --border: #E5DED2;
+  --border-strong: #D3C9BA;
+
+  --text: #352A3D;
+  --muted: #7B7085;
+
+  /* Signature Palette */
+  --plum: #352A3D;
+  --plum-soft: #4A3C54;
+  --tea: #C5CB83;
+  --tea-accent: #577355;
+  --tea-hover: #B8BF72;
+  --tea-text: #2C2233;
+  --rose: #E8D5DA;
+  --rose-bg: #E8D5DA;
+  --rose-border: #D9C1C8;
+  --nav-hover-pill: rgba(53, 42, 61, 0.06);
+
+  /* Hero Banner (Current Lesson / Focus Card) */
+  --hero-bg: #352A3D;
+  --hero-border: #483A52;
+  --hero-text: #FFFCF6;
+  --hero-muted: #CFC7D6;
+  --hero-badge-bg: rgba(255, 252, 246, 0.12);
+  --hero-outline-bg: rgba(255, 252, 246, 0.06);
+  --hero-outline-border: rgba(255, 252, 246, 0.28);
+
+  /* Brand Badge */
+  --logo-box-bg: #352A3D;
+  --logo-stroke: #FFFCF6;
+  --logo-dot: #C5CB83;
+
+  /* Harmonious Stationery Semantic Tokens */
+  --mint: #577355;
+  --mint-bg: rgba(197, 203, 131, 0.28);
+  --mint-border: rgba(87, 115, 85, 0.32);
+
+  --blue: #526382;
+  --blue-bg: rgba(82, 99, 130, 0.12);
+
+  --purple: #6E5880;
+  --purple-bg: rgba(110, 88, 128, 0.13);
+
+  --coral: #A44B57;
+  --coral-bg: rgba(164, 75, 87, 0.12);
+
+  --yellow: #A37B36;
+  --yellow-bg: rgba(163, 123, 54, 0.14);
+
+  --on-accent: #352A3D;
+  --shadow-card: 0 2px 10px rgba(53, 42, 61, 0.04);
+  --shadow-hero: 0 10px 26px rgba(53, 42, 61, 0.16);
 }
 
-/* Crafted Light Theme — Crisp high-contrast daylight palette */
-html:not(.dark) {
-  --bg: #EEF3F9;
-  --bg-glow-1: rgba(173, 206, 255, 0.48);
-  --bg-glow-2: rgba(11, 150, 119, 0.10);
-  --dot-color: rgba(100, 116, 139, 0.16);
-  --sidebar: #FFFFFF;
-  --card: #FFFFFF;
-  --card-hover: #F8FBFF;
-  --secondary: #F2F6FC;
-  --border: #D2DDEC;
-  --border-strong: #B4C5DC;
-  --text: #0F1A2E;
-  --muted: #52637D;
-  --mint: #0B9677;
-  --mint-bg: rgba(11, 150, 119, 0.12);
-  --mint-border: rgba(11, 150, 119, 0.34);
-  --blue: #2E5CE6;
-  --blue-bg: rgba(46, 92, 230, 0.11);
-  --purple: #6E4AE8;
-  --purple-bg: rgba(110, 74, 232, 0.11);
-  --coral: #D93D4C;
-  --coral-bg: rgba(217, 61, 76, 0.11);
-  --yellow: #B87809;
-  --yellow-bg: rgba(184, 120, 9, 0.13);
-  --on-accent: #FFFFFF;
-  --shadow-card: 0 8px 24px rgba(15, 26, 46, 0.06);
+/* ============================================================================
+   Dark Theme — Deep Plum Obsidian + Muted Plum Cards + Green Tea CTA
+   ============================================================================ */
+html.dark {
+  color-scheme: dark;
+  --bg: #110D14;
+  --sidebar: #16111B;
+  --card: #1A1420;
+  --card-hover: #221B2A;
+  --secondary: #241D2C;
+  --border: #2E2538;
+  --border-strong: #41354E;
+
+  --text: #F4EFE8;
+  --muted: #A498AF;
+
+  /* Signature Palette (Dark adapted) */
+  --plum: #372B42;
+  --plum-soft: #493A57;
+  --tea: #C5CB83;
+  --tea-accent: #C5CB83;
+  --tea-hover: #D0D692;
+  --tea-text: #22192A;
+  --rose: #E8D5DA;
+  --rose-bg: #3D2C3F;
+  --rose-border: #553F57;
+  --nav-hover-pill: rgba(244, 239, 232, 0.06);
+
+  /* Hero Banner */
+  --hero-bg: #30243A;
+  --hero-border: #463754;
+  --hero-text: #FAF6F0;
+  --hero-muted: #C5B9CF;
+  --hero-badge-bg: rgba(244, 239, 232, 0.12);
+  --hero-outline-bg: rgba(244, 239, 232, 0.06);
+  --hero-outline-border: rgba(244, 239, 232, 0.24);
+
+  /* Brand Badge */
+  --logo-box-bg: #E8D5DA;
+  --logo-stroke: #261C2E;
+  --logo-dot: #577355;
+
+  /* Harmonious Dark Semantic Tokens */
+  --mint: #C5CB83;
+  --mint-bg: rgba(197, 203, 131, 0.16);
+  --mint-border: rgba(197, 203, 131, 0.34);
+
+  --blue: #9FB2D6;
+  --blue-bg: rgba(159, 178, 214, 0.14);
+
+  --purple: #C4AED9;
+  --purple-bg: rgba(196, 174, 217, 0.15);
+
+  --coral: #E08A95;
+  --coral-bg: rgba(224, 138, 149, 0.15);
+
+  --yellow: #E0BC7A;
+  --yellow-bg: rgba(224, 188, 122, 0.16);
+
+  --on-accent: #22192A;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.24);
+  --shadow-hero: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
   body {
     font-family: "DM Sans", system-ui, sans-serif;
-    background:
-      radial-gradient(ellipse 65% 40% at 72% -8%, var(--bg-glow-1) 0%, transparent 65%),
-      radial-gradient(ellipse 40% 35% at 10% 10%, var(--bg-glow-2) 0%, transparent 60%),
-      radial-gradient(var(--dot-color) 1px, transparent 1px),
-      var(--bg);
-    background-size: auto, auto, 24px 24px, auto;
+    background: var(--bg);
     color: var(--text);
     min-height: 100vh;
     transition: background-color 0.2s ease, color 0.2s ease;
@@ -83,7 +150,7 @@ html:not(.dark) {
 .uni-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 18px;
   box-shadow: var(--shadow-card);
   color: var(--text);
 }
@@ -92,6 +159,47 @@ html:not(.dark) {
   background: var(--secondary);
   border: 1px solid var(--border);
   color: var(--text);
+}
+
+.uni-hero {
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-border);
+  border-radius: 18px;
+  color: var(--hero-text);
+  box-shadow: var(--shadow-hero);
+}
+
+.uni-btn-tea {
+  background: var(--tea);
+  color: var(--tea-text);
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+.uni-btn-tea:hover:not(:disabled) {
+  background: var(--tea-hover);
+}
+
+.uni-btn-plum {
+  background: var(--plum);
+  color: #FFFCF6;
+  transition: background-color 0.16s ease;
+}
+.uni-btn-plum:hover:not(:disabled) {
+  background: var(--plum-soft);
+}
+html.dark .uni-btn-plum {
+  background: var(--rose-bg);
+  color: var(--text);
+  border: 1px solid var(--rose-border);
+}
+
+.uni-btn-hero-outline {
+  background: var(--hero-outline-bg);
+  border: 1px solid var(--hero-outline-border);
+  color: var(--hero-text);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.uni-btn-hero-outline:hover {
+  background: rgba(255, 252, 246, 0.14);
 }
 
 .uni-input {
@@ -106,8 +214,19 @@ html:not(.dark) {
   color: var(--muted);
 }
 .uni-input:focus {
-  border-color: var(--mint);
-  box-shadow: 0 0 0 3px var(--mint-bg);
+  border-color: var(--plum-soft);
+  box-shadow: 0 0 0 3px var(--rose-bg);
+}
+
+/* Remove harsh native browser up/down arrows on number inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 .uni-table {
@@ -140,39 +259,20 @@ html:not(.dark) {
   background: var(--card-hover);
 }
 
-/* Animated Metro Rail Signal */
-@keyframes metroSignal {
-  0% { transform: translateY(-24px); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translateY(340px); opacity: 0; }
-}
+/* Subtle Editorial Vertical Timeline Rail */
 .metro-rail-animated {
   position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--mint) 0%, var(--blue) 45%, var(--purple) 78%, var(--yellow) 100%);
-}
-.metro-rail-animated::after {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 0;
-  width: 6px;
-  height: 28px;
-  border-radius: 99px;
-  background: linear-gradient(180deg, transparent, #ffffff, var(--mint));
-  box-shadow: 0 0 12px var(--mint);
-  animation: metroSignal 4.2s ease-in-out infinite;
+  background: var(--border-strong);
 }
 
-/* Signature White "Проездной" Metro Pass Ticket */
+/* Signature Warm Porcelain "Проездной" Pass Ticket */
 .pass-ticket {
-  border-radius: 24px;
-  background: #FFFFFF;
-  color: #101828;
+  border-radius: 22px;
+  background: #FFFCF6;
+  color: #352A3D;
   overflow: hidden;
-  border: 1px solid #D2DDEC;
-  box-shadow: 0 22px 52px rgba(10, 13, 22, 0.28);
+  border: 1px solid #E5DED2;
+  box-shadow: 0 18px 44px rgba(53, 42, 61, 0.22);
 }
 .pass-ticket-perf {
   position: relative;
@@ -195,8 +295,313 @@ html:not(.dark) {
 .pass-ticket-perf::before { left: -11px; }
 .pass-ticket-perf::after { right: -11px; }
 
+/* Theme Wave View Transition */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+@keyframes themeWaveRing {
+  0% {
+    transform: translate(-50%, -50%) scale(0.01);
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.theme-wave-ring {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  border-radius: 9999px;
+  width: var(--wave-size);
+  height: var(--wave-size);
+  border: 2px solid var(--tea);
+  box-shadow: 0 0 20px rgba(197, 203, 131, 0.4);
+  will-change: transform, opacity;
+  animation: themeWaveRing 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Magnetic Sidebar Pills (Variant 4) */
+.uni-nav-hover-pill {
+  background: var(--nav-hover-pill);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 180ms ease,
+    height 180ms ease,
+    opacity 150ms ease;
+  will-change: transform, opacity;
+}
+
+.uni-nav-active-pill {
+  background: var(--rose-bg);
+  transition: transform 300ms cubic-bezier(0.22, 1.08, 0.36, 1),
+    width 220ms ease,
+    height 220ms ease,
+    opacity 160ms ease;
+  will-change: transform;
+}
+
+.uni-nav-active-pill.no-motion {
+  transition: none;
+}
+
+/* Gentle "Quiet Flow from Menu" Page Transition (Variant 5, ~320-340ms) */
+@keyframes uniPageFlowIn {
+  from {
+    opacity: 0;
+    transform: translateX(11px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes uniPageMarginFlow {
+  from {
+    opacity: 0;
+    transform: translateX(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.uni-page-flow {
+  animation: uniPageFlowIn 320ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+}
+
+@media (min-width: 1024px) {
+  .uni-page-flow .lg\:col-span-4 {
+    animation: uniPageMarginFlow 340ms cubic-bezier(0.25, 1, 0.5, 1) 50ms backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uni-nav-hover-pill,
+  .uni-nav-active-pill,
+  .uni-bell-slash,
+  .uni-mode-thumb {
+    transition: none !important;
+  }
+  .uni-page-flow,
+  .uni-page-flow .lg\:col-span-4,
+  .uni-popover-enter,
+  .uni-popover-leave,
+  .uni-bell-ringing,
+  .uni-sound-wave,
+  .uni-msg-in,
+  .uni-card-reveal,
+  .uni-advice-reveal,
+  .uni-drawer-in,
+  .uni-pen-writing,
+  .uni-typing-dot,
+  .uni-ai-trigger:hover .uni-ai-spark {
+    animation: none !important;
+  }
+}
+
+/* AI Assistant Pen Trigger, Messages & Slide-Over Drawer */
+.uni-ai-svg {
+  transition: transform 220ms cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.uni-ai-trigger:hover .uni-ai-svg {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+@keyframes uniSparkBreath {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+
+.uni-ai-trigger:hover .uni-ai-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: uniSparkBreath 900ms ease-in-out infinite;
+}
+
+@keyframes uniMsgIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.uni-msg-in {
+  animation: uniMsgIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes uniCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.uni-card-reveal {
+  animation: uniCardReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.uni-advice-reveal {
+  animation: uniCardReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) 110ms backwards;
+}
+
+/* Bot "Smart Pen Writing" Typing Animation */
+@keyframes uniPenWrite {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(2px, -1.5px) rotate(-10deg);
+  }
+  50% {
+    transform: translate(3.5px, 0.5px) rotate(5deg);
+  }
+  75% {
+    transform: translate(1px, -1px) rotate(-6deg);
+  }
+}
+
+.uni-pen-writing {
+  animation: uniPenWrite 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@keyframes uniTypingBounce {
+  0%, 70%, 100% {
+    transform: translateY(0) scale(0.88);
+    opacity: 0.4;
+  }
+  35% {
+    transform: translateY(-4px) scale(1.12);
+    opacity: 1;
+  }
+}
+
+.uni-typing-dot {
+  animation: uniTypingBounce 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes uniDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.uni-drawer-in {
+  animation: uniDrawerIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* TopBar Bell Popover & Sound/Mute Animations */
+@keyframes uniPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uniPopoverOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.uni-popover-enter {
+  transform-origin: top right;
+  animation: uniPopoverIn 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.uni-popover-leave {
+  transform-origin: top right;
+  animation: uniPopoverOut 155ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes uniBellWiggle {
+  0% { transform: rotate(0deg); }
+  18% { transform: rotate(15deg); }
+  36% { transform: rotate(-13deg); }
+  54% { transform: rotate(9deg); }
+  72% { transform: rotate(-5deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.uni-bell-ringing {
+  transform-origin: 50% 15%;
+  animation: uniBellWiggle 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes uniSoundWave {
+  0% { opacity: 0.9; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1.38); }
+}
+
+.uni-sound-wave {
+  animation: uniSoundWave 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.uni-bell-slash {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uni-bell-slash.is-muted {
+  stroke-dashoffset: 0;
+}
+
+.uni-mode-thumb {
+  transition: transform 260ms cubic-bezier(0.22, 1.08, 0.36, 1);
+  will-change: transform;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: var(--mint); }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }

@@ -9,7 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(BASE_DIR.parent / ".env"),
+        env_file=(str(BASE_DIR.parent / ".env"), str(BASE_DIR / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # Optional FCM
     FCM_SERVER_KEY: str = ""
     FCM_PROJECT_ID: str = ""
+
+    # Optional Gemini AI Assistant (server-side only; never exposed to client)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     @property
     def cors_origins_list(self) -> List[str]:

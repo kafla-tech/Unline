@@ -432,7 +432,19 @@ def global_search(
     term = f"%{q.strip()}%"
     subjects = db.query(Subject).filter((Subject.name.ilike(term)) | (Subject.code.ilike(term))).limit(8).all()
     classrooms = db.query(Classroom).filter((Classroom.room_number.ilike(term)) | (Classroom.building.ilike(term))).limit(8).all()
-    groups = db.query(Group).filter(Group.name.ilike(term)).limit(8).all()
+    if current_user.role == UserRole.STUDENT:
+        st = db.query(Student).filter(Student.auth_user_id == current_user.id).first()
+        if st and st.current_group_id:
+            groups = (
+                db.query(Group)
+                .filter(Group.id == st.current_group_id, Group.name.ilike(term))
+                .limit(1)
+                .all()
+            )
+        else:
+            groups = []
+    else:
+        groups = db.query(Group).filter(Group.name.ilike(term)).limit(8).all()
     announcements = db.query(Announcement).filter(Announcement.title.ilike(term)).limit(8).all()
     teachers = [
         t for t in db.query(Teacher).all()

@@ -1,129 +1,97 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Clock,
-  Coffee,
-  Download,
-  GitCommitVertical,
-  MapPin,
-  Plus,
-  Search,
-  Table2,
-  TrainFront,
-  User,
-  X,
-} from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import { useApp } from "../../contexts/AppContext";
-import { API_BASE_URL, apiRequest, getAccessToken } from "../../services/api";
-import { MetroPassTicket } from "../../components/UniLineBrand";
+import { SelectField } from "../../components/SelectField";
+import { getDateLocale } from "../../i18n/translations";
+import { localizeBuilding, localizeLessonType, localizeSubject } from "../../i18n/academic";
+import { useSchedule } from "../../hooks/useSchedule";
+import type { ScheduleItem } from "../../types";
+import { filterAndSortScheduleByDay, getBreakMinutes, toMinutes } from "../../utils/schedule";
+import { LessonQuickNoteBox } from "./LessonQuickNoteBox";
+import { RoomFinderModal } from "./RoomFinderModal";
+import { AddScheduleModal } from "./AddScheduleModal";
 
-interface ScheduleItem {
-  id: string;
-  subject_name: string;
-  subject_code: string;
-  color_hex: string;
-  group_id: string;
-  group_name: string;
-  teacher_id: string;
-  teacher_name: string;
-  classroom_id: string;
-  building: string;
-  room_number: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  duration_minutes: number;
-  lesson_type: string;
-  week_parity: string;
-  description?: string;
-  status: string;
-  exceptions: any[];
-}
+const WEEKDAY_KEYS: Record<number, { shortKey: string; fullKey: string }> = {
+  1: { shortKey: "mon", fullKey: "monFull" },
+  2: { shortKey: "tue", fullKey: "tueFull" },
+  3: { shortKey: "wed", fullKey: "wedFull" },
+  4: { shortKey: "thu", fullKey: "thuFull" },
+  5: { shortKey: "fri", fullKey: "friFull" },
+  6: { shortKey: "sat", fullKey: "satFull" },
+};
 
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
+function getDateForWeekday(dayOfWeek: number): Date {
+  const now = new Date();
+  const currentIsoDow = now.getDay() === 0 ? 7 : now.getDay();
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(now.getDate() - (currentIsoDow - 1));
+  const target = new Date(monday);
+  target.setDate(monday.getDate() + (dayOfWeek - 1));
+  return target;
 }
 
 export const SmartSchedulePage: React.FC = () => {
-  const { user, t, notify } = useApp();
-  const [items, setItems] = useState<ScheduleItem[]>([]);
-  const [mode, setMode] = useState<"LINE" | "TABLE">("LINE");
-  const todayDow = new Date().getDay() === 0 ? 1 : new Date().getDay();
-  const [selectedDay, setSelectedDay] = useState<number>(todayDow);
-  const [search, setSearch] = useState("");
-  const [groups, setGroups] = useState<any[]>([]);
-  const [selectedGroup, setSelectedGroup] = useState<string>("");
-  const [ticket, setTicket] = useState<ScheduleItem | null>(null);
+  const { user, lang, t } = useApp();
+  const {
+    items,
+    mode,
+    setMode,
+    todayDow,
+    selectedDay,
+    setSelectedDay,
+    search,
+    setSearch,
+    selectedGroup,
+    setSelectedGroup,
+    teacherScope,
+    setTeacherScope,
+    groups,
+    subjects,
+    teachers,
+    classrooms,
+    semesters,
+    nowMin,
+    dayItems,
+    isViewingToday,
+    currentLesson,
+    nextLesson,
+    reloadSchedule,
+    exportSchedule,
+  } = useSchedule();
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showRoomFinder, setShowRoomFinder] = useState(false);
 
-  const [subjects, setSubjects] = useState<any[]>([]);
-  const [teachers, setTeachers] = useState<any[]>([]);
-  const [classrooms, setClassrooms] = useState<any[]>([]);
-  const [semesters, setSemesters] = useState<any[]>([]);
+  const isSearching = search.trim().length > 0;
 
-  const [nowMin, setNowMin] = useState(() => {
-    const d = new Date();
-    return d.getHours() * 60 + d.getMinutes();
-  });
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const d = new Date();
-      setNowMin(d.getHours() * 60 + d.getMinutes());
-    }, 30000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const loadSchedule = async () => {
-    const params = new URLSearchParams();
-    if (selectedGroup) params.set("group_id", selectedGroup);
-    if (search.trim()) params.set("search", search.trim());
-    try {
-      const data = await apiRequest<ScheduleItem[]>(`/schedule?${params.toString()}`);
-      setItems(data);
-    } catch (e: any) {
-      notify(e.message, "error");
+  // When searching, show all matches across the entire week so nothing is hidden behind a single day filter
+  const visibleItems = useMemo(() => {
+    if (isSearching) {
+      return filterAndSortScheduleByDay(items, 0);
     }
-  };
+    return dayItems;
+  }, [isSearching, items, dayItems]);
 
+  // Keep a valid lesson selected for the right-hand "Проездной" margin card
   useEffect(() => {
-    apiRequest("/groups").then(setGroups).catch(() => {});
-    if (user?.role === "ADMIN" || user?.role === "TEACHER") {
-      apiRequest("/subjects").then(setSubjects).catch(() => {});
-      apiRequest("/teachers").then(setTeachers).catch(() => {});
-      apiRequest("/classrooms").then(setClassrooms).catch(() => {});
-      apiRequest("/semesters").then(setSemesters).catch(() => {});
+    if (visibleItems.length === 0) {
+      setSelectedId(null);
+      return;
     }
-  }, [user]);
+    const stillVisible = visibleItems.some((l) => l.id === selectedId);
+    if (!stillVisible) {
+      const preferred =
+        (currentLesson && visibleItems.find((l) => l.id === currentLesson.id)) || visibleItems[0];
+      setSelectedId(preferred.id);
+    }
+  }, [visibleItems, selectedId, currentLesson]);
 
-  useEffect(() => {
-    loadSchedule();
-  }, [selectedGroup, search]);
-
-  const dayCounts = useMemo(() => {
-    const map: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    items.forEach((it) => {
-      map[it.day_of_week] = (map[it.day_of_week] || 0) + 1;
-    });
-    return map;
-  }, [items]);
-
-  const dayItems = useMemo(() => {
-    const filtered = selectedDay === 0 ? items : items.filter((i) => i.day_of_week === selectedDay);
-    return [...filtered].sort((a, b) => a.day_of_week - b.day_of_week || toMinutes(a.start_time) - toMinutes(b.start_time));
-  }, [items, selectedDay]);
-
-  const isViewingToday = selectedDay === todayDow;
-  const currentLesson = useMemo(() => {
-    if (!isViewingToday) return null;
-    return dayItems.find((i) => nowMin >= toMinutes(i.start_time) && nowMin < toMinutes(i.end_time)) || null;
-  }, [dayItems, isViewingToday, nowMin]);
-
-  const nextLesson = useMemo(() => {
-    if (!isViewingToday) return null;
-    return dayItems.find((i) => toMinutes(i.start_time) > nowMin) || null;
-  }, [dayItems, isViewingToday, nowMin]);
+  const selectedLesson: ScheduleItem | null = useMemo(
+    () => visibleItems.find((l) => l.id === selectedId) || visibleItems[0] || null,
+    [visibleItems, selectedId]
+  );
 
   const days = [
     { id: 1, label: t("mon") },
@@ -135,344 +103,505 @@ export const SmartSchedulePage: React.FC = () => {
     { id: 0, label: t("allWeek") },
   ];
 
-  const handleExport = (fmt: "ics" | "pdf") => {
-    const token = getAccessToken();
-    const qs = selectedGroup ? `?group_id=${selectedGroup}` : "";
-    fetch(`${API_BASE_URL}/schedule/export/${fmt}${qs}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.blob())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `uniline_schedule.${fmt}`;
-        a.click();
-        URL.revokeObjectURL(url);
-      });
+  const selectedDate = useMemo(
+    () => (selectedDay === 0 ? getDateForWeekday(todayDow) : getDateForWeekday(selectedDay)),
+    [selectedDay, todayDow]
+  );
+  const selectedMonthName = selectedDate.toLocaleDateString(getDateLocale(lang), { month: "long" });
+  const mastheadNumber = selectedDay === 0 ? "15" : String(selectedDate.getDate());
+  const selectedDayFull = WEEKDAY_KEYS[selectedDay] ? t(WEEKDAY_KEYS[selectedDay].fullKey) : t("schedule");
+  const mastheadTitle = selectedDay === 0 ? t("fullWeekTitle") : `${selectedDayFull}, ${selectedMonthName}`;
+
+  const isTeacher = user?.role === "TEACHER";
+  const activeGroupLabel =
+    selectedGroup
+      ? groups.find((g) => g.id === selectedGroup)?.name || t("groupLabel")
+      : user?.group_name || (isTeacher ? (teacherScope === "MINE" ? t("allMyGroups") : t("allGroups")) : t("allGroups"));
+
+  const myLessonsCountInView = useMemo(
+    () => visibleItems.filter((l) => l.is_my_lesson).length,
+    [visibleItems],
+  );
+
+  const handleTeacherScopeChange = (nextScope: "MINE" | "GROUP") => {
+    setTeacherScope(nextScope);
+    if (nextScope === "GROUP" && !selectedGroup && groups.length > 0) {
+      setSelectedGroup(groups[0].id);
+    }
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top Toolbar */}
-      <div className="uni-card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="uni-secondary flex rounded-xl p-1">
-            <button
-              onClick={() => setMode("LINE")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                mode === "LINE" ? "bg-[var(--mint)] text-[var(--on-accent)]" : "text-[var(--muted)] hover:text-[var(--text)]"
-              }`}
-            >
-              <GitCommitVertical className="h-3.5 w-3.5" />
-              {t("lineMode")}
-            </button>
-            <button
-              onClick={() => setMode("TABLE")}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                mode === "TABLE" ? "bg-[var(--mint)] text-[var(--on-accent)]" : "text-[var(--muted)] hover:text-[var(--text)]"
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              {t("tableMode")}
-            </button>
+    <div className="space-y-5 pt-1">
+      {/* Warm Notebook Calendar Masthead + Day Tabs (No Scrollbars, Always Highlighted) */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-end gap-4">
+          <div className="font-display text-5xl font-extrabold leading-none tabular-nums tracking-tighter text-[var(--text)]">
+            {mastheadNumber}
           </div>
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--muted)]" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("search")}
-              className="uni-input py-2 pl-9 pr-3 text-xs"
-            />
+          <div className="pb-0.5">
+            <div className="font-display text-base font-extrabold leading-tight text-[var(--text)]">
+              {mastheadTitle}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--muted)]">
+              <span>
+                {isTeacher
+                  ? teacherScope === "MINE"
+                    ? `${t("myLessonsMode")} · ${activeGroupLabel}`
+                    : `${t("groupScheduleMode")} ${activeGroupLabel}`
+                  : `${t("scheduleOf")} ${activeGroupLabel}`}
+              </span>
+              <span>·</span>
+              <button
+                onClick={() => setMode("LINE")}
+                className={`transition ${mode === "LINE" ? "font-extrabold text-[var(--text)] underline" : "hover:text-[var(--text)]"}`}
+              >
+                {t("lineMode")}
+              </button>
+              <button
+                onClick={() => setMode("TABLE")}
+                className={`transition ${mode === "TABLE" ? "font-extrabold text-[var(--text)] underline" : "hover:text-[var(--text)]"}`}
+              >
+                {t("tableMode")}
+              </button>
+              <span>·</span>
+              <button onClick={() => exportSchedule("ics")} className="transition hover:text-[var(--text)]">
+                ICS
+              </button>
+              <button onClick={() => exportSchedule("pdf")} className="transition hover:text-[var(--text)]">
+                PDF
+              </button>
+            </div>
           </div>
+        </div>
 
-          {groups.length > 0 && user?.role !== "STUDENT" && (
-            <select
-              value={selectedGroup}
-              onChange={(e) => setSelectedGroup(e.target.value)}
-              className="uni-input px-3 py-2 text-xs font-semibold"
+        {/* Clean Day Strip — wraps cleanly, zero scrollbars, clear active highlight */}
+        <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border)]">
+          {days.map((d) => {
+            const active = !isSearching && selectedDay === d.id;
+            return (
+              <button
+                key={d.id}
+                onClick={() => {
+                  setSelectedDay(d.id);
+                  if (isSearching) setSearch("");
+                }}
+                className={`border-b-2 px-3 py-2 text-xs transition ${
+                  active
+                    ? "rounded-t-lg border-[var(--text)] bg-[var(--rose-bg)] font-extrabold text-[var(--text)]"
+                    : "border-transparent font-medium text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Quiet Underlined Search & Role Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div className="flex min-w-[220px] flex-1 items-center gap-2">
+          <span className="text-xs font-semibold text-[var(--muted)]">{t("searchLabel")}</span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={isTeacher ? t("searchSchedTeacher") : t("searchSchedStudent")}
+            className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+          />
+          {isSearching && (
+            <button
+              onClick={() => setSearch("")}
+              className="text-xs font-semibold text-[var(--muted)] transition hover:text-[var(--text)]"
             >
-              <option value="">Все группы</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              {t("reset")}
+            </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => handleExport("ics")}
-            className="uni-secondary flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold hover:border-[var(--mint)]"
-          >
-            <Download className="h-3.5 w-3.5 text-[var(--blue)]" />
-            ICS
-          </button>
-          <button
-            onClick={() => handleExport("pdf")}
-            className="uni-secondary flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold hover:border-[var(--mint)]"
-          >
-            <Download className="h-3.5 w-3.5 text-[var(--yellow)]" />
-            PDF
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          {isTeacher && (
+            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--secondary)] p-0.5">
+              <button
+                type="button"
+                onClick={() => handleTeacherScopeChange("MINE")}
+                className={`rounded-md px-2.5 py-1 text-xs transition ${
+                  teacherScope === "MINE"
+                    ? "bg-[var(--rose-bg)] font-extrabold text-[var(--text)]"
+                    : "font-medium text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {t("myLessonsMode")}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTeacherScopeChange("GROUP")}
+                className={`rounded-md px-2.5 py-1 text-xs transition ${
+                  teacherScope === "GROUP"
+                    ? "bg-[var(--rose-bg)] font-extrabold text-[var(--text)]"
+                    : "font-medium text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {t("groupScheduleMode")}
+              </button>
+            </div>
+          )}
+
+          {groups.length > 0 && user?.role !== "STUDENT" && (
+            <SelectField
+              compact
+              align="right"
+              value={selectedGroup}
+              onChange={setSelectedGroup}
+              staticWhenSingle={false}
+              className="min-w-[148px]"
+              options={[
+                {
+                  value: "",
+                  label: isTeacher && teacherScope === "MINE" ? t("allMyGroups") : t("allGroups"),
+                },
+                ...groups.map((g) => ({ value: g.id, label: g.name, meta: `${g.students_count}` })),
+              ]}
+            />
+          )}
+
           {(user?.role === "ADMIN" || user?.role === "TEACHER") && (
             <>
               <button
                 onClick={() => setShowRoomFinder(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--blue)]/40 bg-[var(--blue-bg)] px-3 py-2 text-xs font-extrabold text-[var(--blue)]"
+                className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]"
               >
-                <MapPin className="h-3.5 w-3.5" />
+                <MapPin className="h-3.5 w-3.5 text-[var(--muted)]" />
                 {t("roomFinder")}
               </button>
               <button
                 onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-[var(--on-accent)]"
-                style={{ background: "linear-gradient(120deg, var(--mint), var(--blue))" }}
+                className="uni-btn-tea flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-extrabold"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {t("add")}
               </button>
             </>
           )}
+
+          <span className="text-[var(--muted)]">
+            {isSearching ? (
+              <>
+                {t("foundInWeek")}: <b className="text-[var(--text)]">{visibleItems.length}</b>
+              </>
+            ) : isTeacher ? (
+              teacherScope === "GROUP" ? (
+                myLessonsCountInView > 0 ? (
+                  <span className="font-bold text-[var(--mint)]">
+                    {t("yourLessonsInView")}: {myLessonsCountInView}
+                  </span>
+                ) : (
+                  <span>{t("noYourLessonsHere")}</span>
+                )
+              ) : (
+                t("onlyYourLessons")
+              )
+            ) : (
+              t("publicData")
+            )}
+          </span>
         </div>
       </div>
 
-      {/* Day Pills with Lesson Count */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {days.map((d) => {
-          const active = selectedDay === d.id;
-          const cnt = d.id === 0 ? items.length : dayCounts[d.id] || 0;
-          return (
-            <button
-              key={d.id}
-              onClick={() => setSelectedDay(d.id)}
-              className={`flex min-w-[80px] flex-col items-center rounded-xl border px-3.5 py-2.5 transition ${
-                active
-                  ? "border-[var(--mint)] bg-[var(--mint)] text-[var(--on-accent)] shadow-md"
-                  : "border-[var(--border)] bg-[var(--card)] text-[var(--text)] hover:border-[var(--mint-border)]"
-              }`}
-            >
-              <span className="text-xs font-extrabold">{d.label}</span>
-              <span className={`mt-0.5 text-[10px] ${active ? "opacity-85" : "text-[var(--muted)]"}`}>{cnt} пар</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* YOU ARE HERE Banner */}
-      {isViewingToday && (currentLesson || nextLesson) && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--mint-border)] p-4"
-          style={{ background: "linear-gradient(120deg, var(--mint-bg), var(--card))" }}
-        >
-          <div className="flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--mint)] opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-[var(--mint)]" />
+      {/* Subtle Matte Plum Live Banner (only when viewing today & active/next class exists) */}
+      {!isSearching && isViewingToday && (currentLesson || nextLesson) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hero-border)] bg-[var(--hero-bg)] px-5 py-3 text-xs text-[var(--hero-text)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-[var(--hero-muted)]">
+              {currentLesson
+                ? `${currentLesson.start_time}–${currentLesson.end_time} · ${t("nowShort")}`
+                : nextLesson
+                ? `${nextLesson.start_time}–${nextLesson.end_time} · ${t("nextShort")}`
+                : ""}
             </span>
-            <div>
-              <div className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--mint)]">
-                {currentLesson ? t("youAreHere") : t("nextClass")}
+            <span className="font-display text-sm font-extrabold">
+              {localizeSubject((currentLesson || nextLesson)?.subject_name, lang, (currentLesson || nextLesson)?.subject_code)}
+            </span>
+            <span className="text-[var(--hero-muted)]">
+              {localizeBuilding((currentLesson || nextLesson)?.building, lang)}, {t("cabShort")}{" "}
+              {(currentLesson || nextLesson)?.room_number}
+            </span>
+          </div>
+          <span className="font-mono font-bold text-[var(--tea)]">
+            {currentLesson
+              ? `${t("leftMinutes")} ${toMinutes(currentLesson.end_time) - nowMin} ${t("minShort")}`
+              : nextLesson
+              ? `${t("inMinutes")} ${toMinutes(nextLesson.start_time) - nowMin} ${t("minShort")}`
+              : ""}
+          </span>
+        </div>
+      )}
+
+      {/* Main 8+4 Split: Notebook Sheet (Left) + Inline Margin "Проездной" (Right) */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        {/* Left 8 Cols: Schedule Sheet or Ledger Table */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 lg:col-span-8">
+          <div className="mb-4 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+              {isSearching
+                ? `${t("searchLabel")} «${search.trim()}»`
+                : selectedDay === 0
+                ? t("fullWeekTitle")
+                : selectedDayFull}
+            </span>
+            <span className="text-xs tabular-nums text-[var(--muted)]">
+              {visibleItems.length} {t("lessonsUnit")}
+            </span>
+          </div>
+
+          {visibleItems.length === 0 ? (
+            <div className="py-14 text-center">
+              <div className="font-display text-base font-extrabold text-[var(--text)]">
+                {isSearching
+                  ? t("noMatches")
+                  : isTeacher && teacherScope === "MINE" && selectedGroup
+                  ? `${t("noYourLessonsInGroup")} ${activeGroupLabel}`
+                  : t("freeDayTitle")}
               </div>
-              <div className="text-sm font-extrabold">
-                {currentLesson
-                  ? `${currentLesson.subject_name} · ${currentLesson.building} ${currentLesson.room_number} (${
-                      toMinutes(currentLesson.end_time) - nowMin
-                    } ${t("minutesLeft")})`
-                  : nextLesson
-                  ? `${nextLesson.subject_name} в ${nextLesson.start_time} (через ${
-                      toMinutes(nextLesson.start_time) - nowMin
-                    } мин)`
-                  : ""}
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                {isSearching ? t("noMatchesSub") : t("noLessonsDaySub")}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                {isSearching ? (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="border-b border-[var(--text)] pb-0.5 text-xs font-bold text-[var(--text)]"
+                  >
+                    {t("resetSearch")}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => setSelectedDay(0)}
+                      className="border-b border-[var(--text)] pb-0.5 text-xs font-bold text-[var(--text)]"
+                    >
+                      {t("showFullWeek")}
+                    </button>
+                    {isTeacher && teacherScope === "MINE" && selectedGroup && (
+                      <button
+                        onClick={() => handleTeacherScopeChange("GROUP")}
+                        className="border-b border-[var(--muted)] pb-0.5 text-xs font-semibold text-[var(--muted)] transition hover:border-[var(--text)] hover:text-[var(--text)]"
+                      >
+                        {t("viewFullGroupSchedule")} {activeGroupLabel}
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             </div>
-          </div>
-          {currentLesson && nextLesson && (
-            <div className="text-xs text-[var(--muted)]">
-              {t("nextClass")}: <span className="font-bold text-[var(--text)]">{nextLesson.subject_name}</span> ({nextLesson.start_time})
+          ) : mode === "LINE" ? (
+            <div className="space-y-4">
+              {visibleItems.map((lesson, idx) => {
+                const isSelected = selectedLesson?.id === lesson.id;
+                const isNow = currentLesson?.id === lesson.id;
+                const prev = idx > 0 ? visibleItems[idx - 1] : null;
+                const breakMins = !isSearching && selectedDay !== 0 ? getBreakMinutes(prev, lesson) : 0;
+
+                return (
+                  <React.Fragment key={lesson.id}>
+                    {breakMins > 0 && prev && (
+                      <div className="border-b border-dashed border-[var(--border-strong)] pb-2 pl-16 text-xs text-[var(--muted)]">
+                        {breakMins >= 30 ? `${t("windowLabel")} ${breakMins} ${t("minShort")}` : `${t("breakLabel")} ${breakMins} ${t("minShort")}`} · {prev.end_time}–
+                        {lesson.start_time}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(lesson.id)}
+                      className="group flex w-full items-start gap-4 text-left transition"
+                    >
+                      <div
+                        className={`w-12 shrink-0 pt-0.5 font-mono text-xs tabular-nums ${
+                          isSelected ? "text-[var(--text)]" : "text-[var(--muted)]"
+                        }`}
+                      >
+                        <div className={isSelected ? "font-extrabold" : "font-semibold"}>{lesson.start_time}</div>
+                        <div className="opacity-75">
+                          {selectedDay === 0 || isSearching
+                            ? WEEKDAY_KEYS[lesson.day_of_week]
+                              ? t(WEEKDAY_KEYS[lesson.day_of_week].shortKey)
+                              : lesson.end_time
+                            : lesson.end_time}
+                        </div>
+                      </div>
+
+                      <div
+                        className={`flex-1 border-l-2 pl-3.5 transition ${
+                          isSelected
+                            ? "border-[var(--text)]"
+                            : "border-[var(--border)] group-hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span
+                            className={`text-sm font-bold leading-snug text-[var(--text)] ${
+                              isSelected ? "-mx-1.5 rounded bg-[var(--rose-bg)] px-1.5 py-0.5" : ""
+                            }`}
+                          >
+                            {localizeSubject(lesson.subject_name, lang, lesson.subject_code)}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-[var(--text)]">
+                            {localizeBuilding(lesson.building, lang)}, {lesson.room_number}
+                          </span>
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--muted)]">
+                          <span>{lesson.teacher_name}</span>
+                          <span>·</span>
+                          <span>{localizeLessonType(lesson.lesson_type, lang)}</span>
+                          {user?.role !== "STUDENT" && (
+                            <>
+                              <span>·</span>
+                              <span className="font-mono font-semibold text-[var(--text)]">{lesson.group_name}</span>
+                            </>
+                          )}
+                          {isTeacher && teacherScope === "GROUP" && lesson.is_my_lesson && (
+                            <span className="rounded bg-[var(--mint-bg)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--mint)]">
+                              {t("yourLessonBadge")}
+                            </span>
+                          )}
+                          {isNow && <span className="font-bold text-[var(--mint)]">· {t("nowOngoing")}</span>}
+                        </div>
+                      </div>
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[var(--muted)]">
+                    <th className="px-3 py-2.5 font-bold uppercase tracking-wider">{t("colTime")}</th>
+                    <th className="px-3 py-2.5 font-bold uppercase tracking-wider">{t("colSubject")}</th>
+                    <th className="px-3 py-2.5 font-bold uppercase tracking-wider">{t("colFormat")}</th>
+                    <th className="px-3 py-2.5 font-bold uppercase tracking-wider">
+                      {isTeacher ? t("colGroup") : t("colTeacher")}
+                    </th>
+                    <th className="px-3 py-2.5 text-right font-bold uppercase tracking-wider">{t("colRoom")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleItems.map((l) => {
+                    const isSelected = selectedLesson?.id === l.id;
+                    return (
+                      <tr
+                        key={l.id}
+                        onClick={() => setSelectedId(l.id)}
+                        className={`cursor-pointer border-b border-[var(--border)] transition last:border-b-0 ${
+                          isSelected ? "bg-[var(--rose-bg)]/55" : "hover:bg-[var(--card-hover)]"
+                        }`}
+                      >
+                        <td className="px-3 py-3 font-mono font-bold tabular-nums text-[var(--text)]">
+                          {(selectedDay === 0 || isSearching) && WEEKDAY_KEYS[l.day_of_week] && (
+                            <span className="mr-1.5 text-[var(--muted)]">
+                              {t(WEEKDAY_KEYS[l.day_of_week].shortKey)}
+                            </span>
+                          )}
+                          {l.start_time}–{l.end_time}
+                        </td>
+                        <td className="px-3 py-3 font-bold text-[var(--text)]">
+                          <span className={isSelected ? "-mx-1.5 rounded bg-[var(--rose-bg)] px-1.5 py-0.5" : ""}>
+                            {localizeSubject(l.subject_name, lang, l.subject_code)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-[var(--muted)]">{localizeLessonType(l.lesson_type, lang)}</td>
+                        <td className={`px-3 py-3 ${isTeacher ? "font-mono font-bold text-[var(--text)]" : "text-[var(--muted)]"}`}>
+                          {isTeacher ? l.group_name : l.teacher_name}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-bold text-[var(--text)]">
+                          {localizeBuilding(l.building, lang)}, {l.room_number}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
-      )}
 
-      {/* Empty State */}
-      {dayItems.length === 0 ? (
-        <div className="uni-card flex flex-col items-center justify-center py-16 text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--mint-bg)] text-[var(--mint)]">
-            <TrainFront className="h-8 w-8" />
-          </div>
-          <h3 className="text-lg font-extrabold">{t("noTrainsToday")}</h3>
-          <p className="mt-1 text-xs text-[var(--muted)]">На выбранный день занятия не запланированы.</p>
-        </div>
-      ) : mode === "LINE" ? (
-        <div className="relative space-y-2.5 pl-6">
-          <div className="metro-rail-animated absolute bottom-6 left-[18px] top-6 w-1 rounded-full" />
-          {dayItems.map((lesson, idx) => {
-            const isNow = currentLesson?.id === lesson.id;
-            const prev = idx > 0 && dayItems[idx - 1].day_of_week === lesson.day_of_week ? dayItems[idx - 1] : null;
-            const breakMins = prev ? toMinutes(lesson.start_time) - toMinutes(prev.end_time) : 0;
+        {/* Right 4 Cols */}
+        <div className="lg:sticky lg:top-5 lg:col-span-4">
+          {selectedLesson ? (
+            <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)]">
+              <div className="bg-[var(--hero-bg)] px-5 py-4 text-[var(--hero-text)]">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--hero-muted)]">
+                  {isTeacher
+                    ? `${t("lessonCardTitle")} · ${selectedLesson.group_name}`
+                    : `${t("passBtn")} · ${selectedLesson.subject_code}`}
+                </div>
+                <h2 className="mt-1 font-display text-base font-extrabold leading-snug text-[var(--hero-text)]">
+                  {localizeSubject(selectedLesson.subject_name, lang, selectedLesson.subject_code)}
+                </h2>
+              </div>
 
-            return (
-              <React.Fragment key={lesson.id}>
-                {breakMins > 0 && (
-                  <div className="relative flex items-center gap-3 py-1 pl-4 text-xs text-[var(--muted)]">
-                    <div className="absolute -left-[11px] h-2.5 w-2.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg)]" />
-                    <span className="uni-secondary inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold">
-                      <Coffee className="h-3.5 w-3.5 text-[var(--yellow)]" />
-                      {prev?.end_time}–{lesson.start_time} · {t("breakLabel")} ({breakMins} мин)
-                    </span>
+              <div className="space-y-3 p-5 text-xs">
+                <div className="flex justify-between gap-3 border-b border-[var(--border)] pb-2">
+                  <span className="text-[var(--muted)]">{t("colTime")}</span>
+                  <span className="font-mono font-bold text-[var(--text)]">
+                    {WEEKDAY_KEYS[selectedLesson.day_of_week] ? t(WEEKDAY_KEYS[selectedLesson.day_of_week].shortKey) : ""} ·{" "}
+                    {selectedLesson.start_time}–{selectedLesson.end_time}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--border)] pb-2">
+                  <span className="text-[var(--muted)]">{t("roomLabel")}</span>
+                  <span className="font-bold text-[var(--text)]">
+                    {localizeBuilding(selectedLesson.building, lang)}, {t("cabShort")} {selectedLesson.room_number}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--border)] pb-2">
+                  <span className="text-[var(--muted)]">{t("colTeacher")}</span>
+                  <span className="text-right font-bold text-[var(--text)]">{selectedLesson.teacher_name}</span>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--border)] pb-2">
+                  <span className="text-[var(--muted)]">{t("colGroup")}</span>
+                  <span className="font-mono font-bold text-[var(--text)]">{selectedLesson.group_name}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[var(--muted)]">{t("colFormat")}</span>
+                  <span className="font-bold text-[var(--text)]">
+                    {localizeLessonType(selectedLesson.lesson_type, lang)} ({selectedLesson.duration_minutes} {t("minShort")})
+                  </span>
+                </div>
+
+                {selectedLesson.exceptions.length > 0 && (
+                  <div className="rounded-lg border border-[var(--yellow)]/30 bg-[var(--yellow-bg)] p-3 text-xs text-[var(--yellow)]">
+                    <div className="font-bold">История изменений:</div>
+                    {selectedLesson.exceptions.map((e) => (
+                      <div key={e.id} className="mt-1">
+                        [{e.exception_type}] {e.original_date}: {e.reason}
+                      </div>
+                    ))}
                   </div>
                 )}
 
-                <div
-                  onClick={() => setTicket(lesson)}
-                  className="uni-card relative cursor-pointer p-4 transition hover:translate-x-1"
-                  style={{
-                    borderColor: isNow ? "var(--mint)" : "var(--border)",
-                    borderLeftWidth: 4,
-                    borderLeftColor: lesson.color_hex,
-                  }}
-                >
-                  <div
-                    className="absolute -left-[35px] top-6 h-5 w-5 rounded-full border-4 border-[var(--bg)]"
-                    style={{ backgroundColor: lesson.color_hex }}
+                {(user?.role === "STUDENT" || isTeacher) && (
+                  <LessonQuickNoteBox
+                    templateId={selectedLesson.id}
+                    subjectName={selectedLesson.subject_name}
                   />
-
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-extrabold">{lesson.subject_name}</span>
-                        <span
-                          className="rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase"
-                          style={{ backgroundColor: `${lesson.color_hex}25`, color: lesson.color_hex }}
-                        >
-                          {lesson.lesson_type}
-                        </span>
-                        {isNow && (
-                          <span className="rounded-md bg-[var(--mint)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--on-accent)]">
-                            {t("youAreHere")}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
-                        <span className="flex items-center gap-1">
-                          <User className="h-3.5 w-3.5" />
-                          {lesson.teacher_name}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {lesson.building}, ауд. {lesson.room_number}
-                        </span>
-                        <span className="uni-secondary rounded px-1.5 py-0.5 font-mono text-[11px] font-bold">
-                          {lesson.group_name}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <div className="flex items-center gap-1.5 font-mono text-sm font-extrabold">
-                        <Clock className="h-3.5 w-3.5 text-[var(--mint)]" />
-                        {lesson.start_time} – {lesson.end_time}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--muted)]">{lesson.duration_minutes} мин</div>
-                    </div>
-                  </div>
-                </div>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="uni-card overflow-x-auto">
-          <table className="uni-table">
-            <thead>
-              <tr>
-                <th>Время</th>
-                <th>Предмет</th>
-                <th>Тип</th>
-                <th>Группа</th>
-                <th>Преподаватель</th>
-                <th>Аудитория</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dayItems.map((l) => (
-                <tr key={l.id} onClick={() => setTicket(l)} className="cursor-pointer">
-                  <td className="font-mono font-extrabold text-[var(--mint)]">
-                    {l.start_time}–{l.end_time}
-                  </td>
-                  <td className="font-bold">
-                    <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: l.color_hex }} />
-                    {l.subject_name}
-                  </td>
-                  <td className="text-[var(--muted)]">{l.lesson_type}</td>
-                  <td className="font-mono font-bold">{l.group_name}</td>
-                  <td className="text-[var(--muted)]">{l.teacher_name}</td>
-                  <td>
-                    {l.building} {l.room_number}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Signature White "Проездной" Metro Pass Modal */}
-      {ticket && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={(e) => { if (e.target === e.currentTarget) setTicket(null); }}
-        >
-          <div className="w-full max-w-md rounded-3xl border border-[var(--border-strong)] bg-[var(--bg)] p-5 shadow-2xl">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-[var(--muted)]">Детали пары</div>
-                <h2 className="font-display text-2xl font-extrabold">Проездной</h2>
+                )}
               </div>
-              <button
-                onClick={() => setTicket(null)}
-                className="uni-secondary flex h-9 w-9 items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--text)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
-
-            <MetroPassTicket
-              stationIndex={Math.max(1, dayItems.findIndex((x) => x.id === ticket.id) + 1)}
-              totalStations={Math.max(1, dayItems.length)}
-              subjectName={ticket.subject_name}
-              colorHex={ticket.color_hex}
-              timeRange={`${ticket.start_time} – ${ticket.end_time}`}
-              roomLabel={`${ticket.room_number}, ${ticket.building}`}
-              teacherName={ticket.teacher_name}
-              groupName={ticket.group_name}
-              lessonType={ticket.lesson_type}
-              role={user?.role || "STUDENT"}
-              perfBg="var(--bg)"
-            />
-
-            {ticket.exceptions.length > 0 && (
-              <div className="mt-3 rounded-xl border border-[var(--yellow)]/30 bg-[var(--yellow-bg)] p-3 text-xs text-[var(--yellow)]">
-                <div className="font-bold">История изменений:</div>
-                {ticket.exceptions.map((e) => (
-                  <div key={e.id} className="mt-1">
-                    [{e.exception_type}] {e.original_date}: {e.reason}
-                  </div>
-                ))}
+          ) : (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+                {isTeacher ? t("lessonCardTitle") : t("passBtn")}
               </div>
-            )}
-
-            {user?.role === "STUDENT" && (
-              <LessonQuickNoteBox templateId={ticket.id} subjectName={ticket.subject_name} />
-            )}
-          </div>
+              <p className="mt-2 leading-relaxed text-[var(--muted)]">
+                {t("noLessonsDaySub")}
+              </p>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {showRoomFinder && <RoomFinderModal onClose={() => setShowRoomFinder(false)} />}
 
@@ -486,205 +615,10 @@ export const SmartSchedulePage: React.FC = () => {
           onClose={() => setShowAddModal(false)}
           onCreated={() => {
             setShowAddModal(false);
-            loadSchedule();
+            reloadSchedule();
           }}
         />
       )}
-    </div>
-  );
-};
-
-const LessonQuickNoteBox: React.FC<{ templateId: string; subjectName: string }> = ({ templateId, subjectName }) => {
-  const { notify } = useApp();
-  const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    if (!text.trim()) return;
-    setSaving(true);
-    try {
-      await apiRequest("/notes", {
-        method: "POST",
-        body: JSON.stringify({ title: `${subjectName}: ${text.trim()}`, schedule_template_id: templateId }),
-      });
-      setText("");
-      notify("Личная заметка сохранена 🔒", "success");
-    } catch (e: any) {
-      notify(e.message, "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="mt-4">
-      <div className="mb-1.5 text-xs font-semibold text-[var(--muted)]">Личная заметка 🔒 видишь только ты</div>
-      <div className="flex gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Повторить сортировки..."
-          className="uni-input flex-1 px-3.5 py-2.5 text-xs"
-        />
-        <button
-          onClick={save}
-          disabled={saving || !text.trim()}
-          className="rounded-xl px-4 py-2 text-xs font-extrabold text-[var(--on-accent)] disabled:opacity-50"
-          style={{ background: "linear-gradient(120deg, var(--mint), var(--blue))" }}
-        >
-          Ок
-        </button>
-      </div>
-    </div>
-  );
-};
-
-const RoomFinderModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [targetDate, setTargetDate] = useState(new Date().toISOString().slice(0, 10));
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:30");
-  const [rooms, setRooms] = useState<any[]>([]);
-
-  const searchRooms = async () => {
-    const data = await apiRequest(
-      `/schedule/free-classrooms?target_date=${targetDate}&start_time=${startTime}:00&end_time=${endTime}:00`
-    );
-    setRooms(data);
-  };
-
-  useEffect(() => {
-    searchRooms().catch(() => {});
-  }, []);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="uni-card w-full max-w-2xl p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-extrabold">Room Finder — Свободные аудитории</h3>
-          <button onClick={onClose} className="uni-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)]">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className="uni-input px-3 py-2 text-xs" />
-          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="uni-input px-3 py-2 text-xs" />
-          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="uni-input px-3 py-2 text-xs" />
-          <button
-            onClick={searchRooms}
-            className="rounded-xl px-4 py-2 text-xs font-extrabold text-[var(--on-accent)]"
-            style={{ background: "linear-gradient(120deg, var(--mint), var(--blue))" }}
-          >
-            Найти
-          </button>
-        </div>
-        <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
-          {rooms.map((r) => (
-            <div key={r.id} className="uni-secondary rounded-xl border-[var(--mint-border)] p-3">
-              <div className="text-sm font-extrabold text-[var(--mint)]">
-                {r.building} {r.room_number}
-              </div>
-              <div className="text-[11px] text-[var(--muted)]">
-                Мест: {r.capacity} · {r.classroom_type}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const AddScheduleModal: React.FC<{
-  groups: any[];
-  subjects: any[];
-  teachers: any[];
-  classrooms: any[];
-  semesters: any[];
-  onClose: () => void;
-  onCreated: () => void;
-}> = ({ groups, subjects, teachers, classrooms, semesters, onClose, onCreated }) => {
-  const { notify } = useApp();
-  const [form, setForm] = useState({
-    semester_id: semesters[0]?.id || "",
-    subject_id: subjects[0]?.id || "",
-    group_id: groups[0]?.id || "",
-    teacher_id: teachers[0]?.id || "",
-    classroom_id: classrooms[0]?.id || "",
-    day_of_week: 1,
-    start_time: "09:00",
-    end_time: "10:30",
-    lesson_type: "LECTURE",
-    week_parity: "ALL",
-    effective_from: "2026-09-01",
-    effective_to: "2027-02-28",
-    description: "",
-  });
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiRequest("/schedule", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          start_time: `${form.start_time}:00`,
-          end_time: `${form.end_time}:00`,
-        }),
-      });
-      notify("Занятие добавлено в расписание", "success");
-      onCreated();
-    } catch (err: any) {
-      notify(err.message, "error");
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <form onSubmit={submit} className="uni-card w-full max-w-lg space-y-3 p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold">Новое занятие (с проверкой конфликтов)</h3>
-          <button type="button" onClick={onClose} className="uni-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)]">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <select value={form.subject_id} onChange={(e) => setForm({ ...form, subject_id: e.target.value })} className="uni-input p-2.5">
-            {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <select value={form.group_id} onChange={(e) => setForm({ ...form, group_id: e.target.value })} className="uni-input p-2.5">
-            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
-          <select value={form.teacher_id} onChange={(e) => setForm({ ...form, teacher_id: e.target.value })} className="uni-input p-2.5">
-            {teachers.map((tc) => <option key={tc.id} value={tc.id}>{tc.full_name}</option>)}
-          </select>
-          <select value={form.classroom_id} onChange={(e) => setForm({ ...form, classroom_id: e.target.value })} className="uni-input p-2.5">
-            {classrooms.map((c) => <option key={c.id} value={c.id}>{c.building} {c.room_number}</option>)}
-          </select>
-          <select value={form.day_of_week} onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })} className="uni-input p-2.5">
-            <option value={1}>Понедельник</option>
-            <option value={2}>Вторник</option>
-            <option value={3}>Среда</option>
-            <option value={4}>Четверг</option>
-            <option value={5}>Пятница</option>
-            <option value={6}>Суббота</option>
-          </select>
-          <select value={form.lesson_type} onChange={(e) => setForm({ ...form, lesson_type: e.target.value })} className="uni-input p-2.5">
-            <option value="LECTURE">LECTURE</option>
-            <option value="PRACTICE">PRACTICE</option>
-            <option value="LAB">LAB</option>
-            <option value="SEMINAR">SEMINAR</option>
-          </select>
-          <input type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className="uni-input p-2.5" />
-          <input type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} className="uni-input p-2.5" />
-        </div>
-        <button
-          type="submit"
-          className="w-full rounded-xl py-2.5 text-xs font-extrabold text-[var(--on-accent)]"
-          style={{ background: "linear-gradient(120deg, var(--mint), var(--blue))" }}
-        >
-          Сохранить занятие
-        </button>
-      </form>
     </div>
   );
 };

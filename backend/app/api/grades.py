@@ -15,6 +15,7 @@ from app.models.academic import (
     Student,
     Subject,
     Teacher,
+    TeacherSubject,
     TeachingAssignment,
 )
 from app.models.auth import User, UserRole
@@ -163,7 +164,24 @@ def create_grade(
             .first()
         )
         if not assigned:
-            raise HTTPException(status_code=403, detail="You are not assigned to grade this student for this subject")
+            teaches_group = (
+                db.query(TeachingAssignment)
+                .filter(
+                    TeachingAssignment.teacher_id == tc.id,
+                    TeachingAssignment.group_id == student.current_group_id,
+                )
+                .first()
+            )
+            teaches_subject = (
+                db.query(TeacherSubject)
+                .filter(
+                    TeacherSubject.teacher_id == tc.id,
+                    TeacherSubject.subject_id == payload.subject_id,
+                )
+                .first()
+            )
+            if not (teaches_group and teaches_subject):
+                raise HTTPException(status_code=403, detail="You are not assigned to grade this student for this subject")
         teacher_id = tc.id
     else:
         tc = db.query(Teacher).first()

@@ -22,6 +22,7 @@ from app.models.academic import (
     Subject,
     Submission,
     Teacher,
+    TeacherSubject,
     TeachingAssignment,
 )
 from app.models.auth import User, UserRole
@@ -188,6 +189,15 @@ def list_assignments(
                     "teacher_comment": sub.teacher_comment,
                     "submitted_at": sub.submitted_at.isoformat(),
                 }
+        else:
+            subs_for_a = db.query(Submission).filter(Submission.assignment_id == a.id).all()
+            pending_review = sum(1 for s in subs_for_a if s.status == AssignmentStatus.SUBMITTED)
+            checked_cnt = sum(1 for s in subs_for_a if s.status == AssignmentStatus.CHECKED)
+            total_grp_students = db.query(Student).filter(Student.current_group_id == a.group_id).count()
+            if pending_review > 0:
+                derived_status = AssignmentStatus.SUBMITTED.value
+            elif checked_cnt > 0 and (total_grp_students == 0 or checked_cnt >= total_grp_students):
+                derived_status = AssignmentStatus.CHECKED.value
 
         result.append({
             "id": str(a.id),
@@ -232,7 +242,24 @@ def create_assignment(
             .first()
         )
         if not assigned:
-            raise HTTPException(status_code=403, detail="You are not assigned to this group and subject")
+            teaches_group = (
+                db.query(TeachingAssignment)
+                .filter(
+                    TeachingAssignment.teacher_id == tc.id,
+                    TeachingAssignment.group_id == payload.group_id,
+                )
+                .first()
+            )
+            teaches_subject = (
+                db.query(TeacherSubject)
+                .filter(
+                    TeacherSubject.teacher_id == tc.id,
+                    TeacherSubject.subject_id == payload.subject_id,
+                )
+                .first()
+            )
+            if not (teaches_group and teaches_subject):
+                raise HTTPException(status_code=403, detail="You are not assigned to this group and subject")
         teacher_id = tc.id
     else:
         tc = db.query(Teacher).first()
@@ -336,24 +363,55 @@ def list_submissions(
             raise HTTPException(status_code=403, detail="Cannot view submissions for another teacher's assignment")
 
     subs = db.query(Submission).filter(Submission.assignment_id == assignment_id).all()
-    return [
-        {
-            "id": str(s.id),
-            "student_id": str(s.student_id),
-            "student_name": (
-                st.profile.full_name
-                if (st := db.query(Student).filter(Student.id == s.student_id).first()) and st.profile
-                else ""
-            ),
-            "answer_text": s.answer_text,
-            "file_asset_id": str(s.file_asset_id) if s.file_asset_id else None,
-            "status": s.status.value,
-            "score": s.score,
-            "teacher_comment": s.teacher_comment,
-            "submitted_at": s.submitted_at.isoformat(),
-        }
-        for s in subs
-    ]
+    sub_by_student = {s.student_id: s for s in subs}
+    group_students = (
+        db.query(Student)
+        .filter(Student.current_group_id == assignment.group_id)
+        .all()
+    )
+
+    rows = []
+    seen_ids: set[uuid.UUID] = set()
+    for st in group_students:
+        seen_ids.add(st.id)
+        s = sub_by_student.get(st.id)
+        rows.append(
+            {
+                "id": str(s.id) if s else f"pending-{st.id}",
+                "student_id": str(st.id),
+                "student_name": st.profile.full_name if st.profile else st.student_card_number,
+                "answer_text": s.answer_text if s else None,
+                "file_asset_id": str(s.file_asset_id) if (s and s.file_asset_id) else None,
+                "status": s.status.value if s else "NOT_SUBMITTED",
+                "has_submitted": s is not None,
+                "score": s.score if s else None,
+                "teacher_comment": s.teacher_comment if s else None,
+                "submitted_at": s.submitted_at.isoformat() if s else None,
+            }
+        )
+
+    for s in subs:
+        if s.student_id in seen_ids:
+            continue
+        st = db.query(Student).filter(Student.id == s.student_id).first()
+        rows.append(
+            {
+                "id": str(s.id),
+                "student_id": str(s.student_id),
+                "student_name": st.profile.full_name if (st and st.profile) else "",
+                "answer_text": s.answer_text,
+                "file_asset_id": str(s.file_asset_id) if s.file_asset_id else None,
+                "status": s.status.value,
+                "has_submitted": True,
+                "score": s.score,
+                "teacher_comment": s.teacher_comment,
+                "submitted_at": s.submitted_at.isoformat(),
+            }
+        )
+
+    order_rank = {"SUBMITTED": 0, "NOT_SUBMITTED": 1, "CHECKED": 2}
+    rows.sort(key=lambda r: (order_rank.get(r["status"], 9), r["student_name"]))
+    return rows
 
 
 @router.post("/assignments/{assignment_id}/review")
@@ -381,13 +439,27 @@ def review_submission(
         .first()
     )
     if not sub:
-        raise HTTPException(status_code=404, detail="Submission not found")
-
-    sub.score = payload.score
-    sub.teacher_comment = payload.teacher_comment
-    sub.status = AssignmentStatus.CHECKED
-    sub.reviewed_at = datetime.now(timezone.utc)
-    sub.reviewed_by_teacher_id = teacher_id
+        student_check = db.query(Student).filter(Student.id == payload.student_id).first()
+        if not student_check:
+            raise HTTPException(status_code=404, detail="Student not found")
+        sub = Submission(
+            assignment_id=assignment_id,
+            student_id=payload.student_id,
+            answer_text="Сдано на занятии / проверено преподавателем",
+            status=AssignmentStatus.CHECKED,
+            score=payload.score,
+            teacher_comment=payload.teacher_comment,
+            reviewed_at=datetime.now(timezone.utc),
+            reviewed_by_teacher_id=teacher_id,
+        )
+        db.add(sub)
+        db.flush()
+    else:
+        sub.score = payload.score
+        sub.teacher_comment = payload.teacher_comment
+        sub.status = AssignmentStatus.CHECKED
+        sub.reviewed_at = datetime.now(timezone.utc)
+        sub.reviewed_by_teacher_id = teacher_id
 
     # Also record grade in journal
     sem_id = assignment.semester_id

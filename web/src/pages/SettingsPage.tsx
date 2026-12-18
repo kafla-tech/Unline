@@ -352,7 +352,7 @@ export const SettingsPage: React.FC = () => {
                       className="rounded-md px-2 py-0.5 text-[11px] font-bold"
                       style={
                         idx === 0
-                          ? { backgroundColor: "rgba(197, 203, 131, 0.18)", color: "var(--tea)" }
+                          ? { backgroundColor: "var(--tea-badge-bg)", color: "var(--tea)" }
                           : { backgroundColor: "var(--hero-badge-bg)", color: "var(--hero-text)" }
                       }
                     >

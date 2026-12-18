@@ -865,7 +865,7 @@ export const DashboardPage: React.FC<{
           style={{
             background: dark
               ? "linear-gradient(135deg, #2d2137 0%, #3c2b49 100%)"
-              : "linear-gradient(135deg, #352a3d 0%, #4b3b57 100%)",
+              : "linear-gradient(135deg, #FFFFFF 0%, #FCE4EC 100%)",
             borderColor: "var(--hero-border)",
             color: "var(--hero-text)",
             boxShadow: "var(--shadow-hero)",
@@ -876,9 +876,9 @@ export const DashboardPage: React.FC<{
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold"
-                  style={{ backgroundColor: "rgba(197, 203, 131, 0.18)", color: "#c5cb83" }}
+                  style={{ backgroundColor: "var(--tea-badge-bg)", color: "var(--tea)" }}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#c5cb83]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--tea)]" />
                   {t("adminCampusOnline")}
                 </span>
                 <span className="font-mono text-[11px]" style={{ color: "var(--hero-muted)" }}>
@@ -898,7 +898,7 @@ export const DashboardPage: React.FC<{
                   ? t("adminHeroNoCancellations")
                   : `${t("adminHeroCancelled")}: ${stats?.cancelled_lessons}`}
                 . {t("adminHeroFreeRooms")}{" "}
-                <b className="text-[#c5cb83]">
+                <b className="text-[var(--tea)]">
                   {stats?.free_classrooms_now ?? 0} / {stats?.total_classrooms ?? 0}
                 </b>
                 .
@@ -906,7 +906,7 @@ export const DashboardPage: React.FC<{
             </div>
             <div
               className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-mono text-sm font-black sm:flex"
-              style={{ backgroundColor: "rgba(255, 255, 255, 0.10)", color: "#c5cb83" }}
+              style={{ backgroundColor: "var(--hero-badge-bg)", color: "var(--tea)" }}
             >
               UL
             </div>
@@ -930,7 +930,11 @@ export const DashboardPage: React.FC<{
               type="button"
               onClick={() => onNavigate?.("schedule")}
               className="rounded-xl px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-              style={{ backgroundColor: "rgba(255, 255, 255, 0.11)", color: "var(--hero-text)" }}
+              style={{
+                backgroundColor: dark ? "rgba(255, 255, 255, 0.11)" : "#FFFFFF",
+                border: dark ? undefined : "1px solid var(--border)",
+                color: "var(--hero-text)",
+              }}
             >
               {t("schedule")} →
             </button>
@@ -938,7 +942,10 @@ export const DashboardPage: React.FC<{
               type="button"
               onClick={() => onNavigate?.("users")}
               className="rounded-xl px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
-              style={{ backgroundColor: "rgba(255, 255, 255, 0.07)", color: "var(--hero-muted)" }}
+              style={{
+                backgroundColor: dark ? "rgba(255, 255, 255, 0.07)" : "rgba(233, 30, 120, 0.08)",
+                color: dark ? "var(--hero-muted)" : "var(--accent)",
+              }}
             >
               {t("adminNewUserShort")}
             </button>
@@ -980,8 +987,8 @@ export const DashboardPage: React.FC<{
           <svg viewBox="0 0 240 56" className="h-14 w-full" preserveAspectRatio="none">
             <defs>
               <linearGradient id="adminWaveTea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={dark ? "#c5cb83" : "#577355"} stopOpacity="0.32" />
-                <stop offset="100%" stopColor={dark ? "#c5cb83" : "#577355"} stopOpacity="0" />
+                <stop offset="0%" stopColor={dark ? "#c5cb83" : "#2E9E6B"} stopOpacity="0.32" />
+                <stop offset="100%" stopColor={dark ? "#c5cb83" : "#2E9E6B"} stopOpacity="0" />
               </linearGradient>
             </defs>
             <path
@@ -1033,8 +1040,8 @@ export const DashboardPage: React.FC<{
           <svg viewBox="0 0 240 56" className="h-14 w-full" preserveAspectRatio="none">
             <defs>
               <linearGradient id="adminWaveBlue" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={dark ? "#9fb2d6" : "#526382"} stopOpacity="0.32" />
-                <stop offset="100%" stopColor={dark ? "#9fb2d6" : "#526382"} stopOpacity="0" />
+                <stop offset="0%" stopColor={dark ? "#9fb2d6" : "#4F6FA8"} stopOpacity="0.32" />
+                <stop offset="100%" stopColor={dark ? "#9fb2d6" : "#4F6FA8"} stopOpacity="0" />
               </linearGradient>
             </defs>
             <path

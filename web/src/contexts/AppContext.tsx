@@ -141,7 +141,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         inset: 0;
         z-index: 9998;
         pointer-events: none;
-        background: ${nextDark ? "#110D14" : "#F3EEE4"};
+        background: ${nextDark ? "#110D14" : "#FFF5F8"};
         clip-path: circle(0px at ${x}px ${y}px);
       `;
       document.body.appendChild(overlay);

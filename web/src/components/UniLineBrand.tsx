@@ -42,56 +42,56 @@ export const MetroPassTicket: React.FC<MetroPassProps> = ({
   perfBg = "var(--bg)",
 }) => (
   <div className="pass-ticket" style={{ ["--perf-bg" as string]: perfBg }}>
-    <div className="px-5 pb-4 pt-5" style={{ backgroundColor: "#352A3D" }}>
-      <div className="flex items-center gap-2 font-display text-[11px] font-extrabold uppercase tracking-wider text-[#CFC7D6]">
-        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorHex || "#C5CB83" }} />
+    <div className="px-5 pb-4 pt-5" style={{ backgroundColor: "var(--pass-header-bg)" }}>
+      <div className="flex items-center gap-2 font-display text-[11px] font-extrabold uppercase tracking-wider text-[var(--pass-header-muted)]">
+        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorHex || "var(--logo-dot)" }} />
         СТАНЦИЯ {stationIndex} ИЗ {totalStations}
       </div>
-      <h3 className="mt-1 font-display text-xl font-extrabold leading-tight text-[#FFFCF6]">
+      <h3 className="mt-1 font-display text-xl font-extrabold leading-tight text-[var(--pass-header-text)]">
         {subjectName}
       </h3>
     </div>
 
     <div className="space-y-3 px-5 pb-3 pt-4 text-[13px]">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-medium text-[#7B7085]">Время</span>
-        <span className="font-extrabold text-[#352A3D]">{timeRange}</span>
+        <span className="font-medium text-[var(--pass-muted)]">Время</span>
+        <span className="font-extrabold text-[var(--pass-text)]">{timeRange}</span>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <span className="font-medium text-[#7B7085]">Аудитория</span>
-        <span className="font-extrabold text-[#352A3D]">{roomLabel}</span>
+        <span className="font-medium text-[var(--pass-muted)]">Аудитория</span>
+        <span className="font-extrabold text-[var(--pass-text)]">{roomLabel}</span>
       </div>
       {role === "TEACHER" ? (
         <div className="flex items-center justify-between gap-3">
-          <span className="font-medium text-[#7B7085]">Группа</span>
-          <span className="font-extrabold text-[#352A3D]">{groupName}</span>
+          <span className="font-medium text-[var(--pass-muted)]">Группа</span>
+          <span className="font-extrabold text-[var(--pass-text)]">{groupName}</span>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <span className="font-medium text-[#7B7085]">Преподаватель</span>
-          <span className="font-extrabold text-[#352A3D]">{teacherName}</span>
+          <span className="font-medium text-[var(--pass-muted)]">Преподаватель</span>
+          <span className="font-extrabold text-[var(--pass-text)]">{teacherName}</span>
         </div>
       )}
       {role === "ADMIN" && (
         <div className="flex items-center justify-between gap-3">
-          <span className="font-medium text-[#7B7085]">Группа</span>
-          <span className="font-extrabold text-[#352A3D]">{groupName}</span>
+          <span className="font-medium text-[var(--pass-muted)]">Группа</span>
+          <span className="font-extrabold text-[var(--pass-text)]">{groupName}</span>
         </div>
       )}
       <div className="flex items-center justify-between gap-3">
-        <span className="font-medium text-[#7B7085]">Тип</span>
-        <span className="font-extrabold text-[#352A3D]">{lessonType}</span>
+        <span className="font-medium text-[var(--pass-muted)]">Тип</span>
+        <span className="font-extrabold text-[var(--pass-text)]">{lessonType}</span>
       </div>
     </div>
 
     <div className="pass-ticket-perf">
-      <div className="w-full border-t-2 border-dashed border-[#D3C9BA]" />
+      <div className="w-full border-t-2 border-dashed border-[var(--pass-dash)]" />
     </div>
 
     <div className="px-5 pb-5 pt-2">
       <div className="flex h-12 items-stretch justify-between gap-[2px]">
         {BARCODE_PATTERN.map((w, idx) => (
-          <span key={idx} className="block rounded-[1px] bg-[#352A3D]" style={{ flex: `${w} 0 ${w * 2}px` }} />
+          <span key={idx} className="block rounded-[1px] bg-[var(--pass-barcode)]" style={{ flex: `${w} 0 ${w * 2}px` }} />
         ))}
       </div>
     </div>

@@ -3,68 +3,90 @@
 @tailwind utilities;
 
 /* ============================================================================
-   UniLine Design System — "Plum Ink & Green Tea"
-   Light Theme (Default): Rice Paper + Warm Porcelain + Plum Ink + Green Tea + Dusty Rose
+   UniLine Design System
+   Light Theme (Default): Soft Pink (#FFF5F8) + White Cards + Rose Accent (#E91E78)
    ============================================================================ */
 :root {
   color-scheme: light;
-  --bg: #F3EEE4;
-  --sidebar: #FFFCF6;
-  --card: #FFFCF6;
-  --card-hover: #F7F2E9;
-  --secondary: #EFEAE0;
-  --border: #E5DED2;
-  --border-strong: #D3C9BA;
+  --bg: #FFF5F8;
+  --surface: #FFFFFF;
+  --sidebar: #FFFFFF;
+  --card: #FFFFFF;
+  --card-hover: #FCE4EC;
+  --secondary: #FFF0F5;
+  --border: #F3CADA;
+  --border-strong: #E4ABC2;
 
-  --text: #352A3D;
-  --muted: #7B7085;
+  --text: #2A1420;
+  --muted: #7A5A68;
 
-  /* Signature Palette */
-  --plum: #352A3D;
-  --plum-soft: #4A3C54;
-  --tea: #C5CB83;
-  --tea-accent: #577355;
-  --tea-hover: #B8BF72;
-  --tea-text: #2C2233;
-  --rose: #E8D5DA;
-  --rose-bg: #E8D5DA;
-  --rose-border: #D9C1C8;
-  --nav-hover-pill: rgba(53, 42, 61, 0.06);
+  /* Signature Pink Palette */
+  --accent: #E91E78;
+  --accent-hover: #C2185B;
+  --accent-soft: #FCE4EC;
+
+  --plum: #E91E78;
+  --plum-soft: #E91E78;
+  --tea: #E91E78;
+  --tea-accent: #E91E78;
+  --tea-hover: #C2185B;
+  --tea-text: #FFFFFF;
+  --tea-badge-bg: rgba(233, 30, 120, 0.12);
+  --rose: #7A5A68;
+  --rose-bg: #FCE4EC;
+  --rose-border: #F3CADA;
+  --nav-hover-pill: rgba(233, 30, 120, 0.07);
 
   /* Hero Banner (Current Lesson / Focus Card) */
-  --hero-bg: #352A3D;
-  --hero-border: #483A52;
-  --hero-text: #FFFCF6;
-  --hero-muted: #CFC7D6;
-  --hero-badge-bg: rgba(255, 252, 246, 0.12);
-  --hero-outline-bg: rgba(255, 252, 246, 0.06);
-  --hero-outline-border: rgba(255, 252, 246, 0.28);
+  --hero-bg: #FCE4EC;
+  --hero-border: #F3CADA;
+  --hero-text: #2A1420;
+  --hero-muted: #7A5A68;
+  --hero-badge-bg: rgba(233, 30, 120, 0.12);
+  --hero-outline-bg: #FFFFFF;
+  --hero-outline-border: #F3CADA;
+  --hero-outline-hover: #FFF5F8;
 
   /* Brand Badge */
-  --logo-box-bg: #352A3D;
-  --logo-stroke: #FFFCF6;
-  --logo-dot: #C5CB83;
+  --logo-box-bg: #E91E78;
+  --logo-stroke: #FFFFFF;
+  --logo-dot: #FCE4EC;
 
-  /* Harmonious Stationery Semantic Tokens */
-  --mint: #577355;
-  --mint-bg: rgba(197, 203, 131, 0.28);
-  --mint-border: rgba(87, 115, 85, 0.32);
+  /* Pass Ticket */
+  --pass-bg: #FFFFFF;
+  --pass-border: #F3CADA;
+  --pass-header-bg: #E91E78;
+  --pass-header-text: #FFFFFF;
+  --pass-header-muted: #FCE4EC;
+  --pass-text: #2A1420;
+  --pass-muted: #7A5A68;
+  --pass-dash: #F3CADA;
+  --pass-barcode: #2A1420;
 
-  --blue: #526382;
-  --blue-bg: rgba(82, 99, 130, 0.12);
+  /* Status & Semantic Tokens */
+  --success: #2E9E6B;
+  --mint: #2E9E6B;
+  --mint-bg: rgba(46, 158, 107, 0.13);
+  --mint-border: rgba(46, 158, 107, 0.32);
 
-  --purple: #6E5880;
-  --purple-bg: rgba(110, 88, 128, 0.13);
+  --blue: #4F6FA8;
+  --blue-bg: rgba(79, 111, 168, 0.12);
 
-  --coral: #A44B57;
-  --coral-bg: rgba(164, 75, 87, 0.12);
+  --purple: #9C4D8C;
+  --purple-bg: rgba(156, 77, 140, 0.13);
 
-  --yellow: #A37B36;
-  --yellow-bg: rgba(163, 123, 54, 0.14);
+  --error: #D93F4C;
+  --coral: #D93F4C;
+  --coral-bg: rgba(217, 63, 76, 0.12);
 
-  --on-accent: #352A3D;
-  --shadow-card: 0 2px 10px rgba(53, 42, 61, 0.04);
-  --shadow-hero: 0 10px 26px rgba(53, 42, 61, 0.16);
+  --warning: #E0A020;
+  --yellow: #E0A020;
+  --yellow-bg: rgba(224, 160, 32, 0.15);
+
+  --on-accent: #FFFFFF;
+  --wave-glow: rgba(233, 30, 120, 0.35);
+  --shadow-card: 0 2px 10px rgba(233, 30, 120, 0.05);
+  --shadow-hero: 0 8px 24px rgba(233, 30, 120, 0.10);
 }
 
 /* ============================================================================
@@ -73,6 +95,7 @@
 html.dark {
   color-scheme: dark;
   --bg: #110D14;
+  --surface: #1A1420;
   --sidebar: #16111B;
   --card: #1A1420;
   --card-hover: #221B2A;
@@ -84,12 +107,17 @@ html.dark {
   --muted: #A498AF;
 
   /* Signature Palette (Dark adapted) */
+  --accent: #C5CB83;
+  --accent-hover: #D0D692;
+  --accent-soft: #3D2C3F;
+
   --plum: #372B42;
   --plum-soft: #493A57;
   --tea: #C5CB83;
   --tea-accent: #C5CB83;
   --tea-hover: #D0D692;
   --tea-text: #22192A;
+  --tea-badge-bg: rgba(197, 203, 131, 0.18);
   --rose: #E8D5DA;
   --rose-bg: #3D2C3F;
   --rose-border: #553F57;
@@ -103,13 +131,26 @@ html.dark {
   --hero-badge-bg: rgba(244, 239, 232, 0.12);
   --hero-outline-bg: rgba(244, 239, 232, 0.06);
   --hero-outline-border: rgba(244, 239, 232, 0.24);
+  --hero-outline-hover: rgba(255, 252, 246, 0.14);
 
   /* Brand Badge */
   --logo-box-bg: #E8D5DA;
   --logo-stroke: #261C2E;
   --logo-dot: #577355;
 
+  /* Pass Ticket */
+  --pass-bg: #FFFCF6;
+  --pass-border: #E5DED2;
+  --pass-header-bg: #352A3D;
+  --pass-header-text: #FFFCF6;
+  --pass-header-muted: #CFC7D6;
+  --pass-text: #352A3D;
+  --pass-muted: #7B7085;
+  --pass-dash: #D3C9BA;
+  --pass-barcode: #352A3D;
+
   /* Harmonious Dark Semantic Tokens */
+  --success: #C5CB83;
   --mint: #C5CB83;
   --mint-bg: rgba(197, 203, 131, 0.16);
   --mint-border: rgba(197, 203, 131, 0.34);
@@ -120,13 +161,16 @@ html.dark {
   --purple: #C4AED9;
   --purple-bg: rgba(196, 174, 217, 0.15);
 
+  --error: #E08A95;
   --coral: #E08A95;
   --coral-bg: rgba(224, 138, 149, 0.15);
 
+  --warning: #E0BC7A;
   --yellow: #E0BC7A;
   --yellow-bg: rgba(224, 188, 122, 0.16);
 
   --on-accent: #22192A;
+  --wave-glow: rgba(197, 203, 131, 0.4);
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.24);
   --shadow-hero: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
@@ -180,16 +224,19 @@ html.dark {
 
 .uni-btn-plum {
   background: var(--plum);
-  color: #FFFCF6;
+  color: #FFFFFF;
   transition: background-color 0.16s ease;
 }
 .uni-btn-plum:hover:not(:disabled) {
-  background: var(--plum-soft);
+  background: var(--accent-hover);
 }
 html.dark .uni-btn-plum {
   background: var(--rose-bg);
   color: var(--text);
   border: 1px solid var(--rose-border);
+}
+html.dark .uni-btn-plum:hover:not(:disabled) {
+  background: var(--plum-soft);
 }
 
 .uni-btn-hero-outline {
@@ -199,7 +246,7 @@ html.dark .uni-btn-plum {
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 .uni-btn-hero-outline:hover {
-  background: rgba(255, 252, 246, 0.14);
+  background: var(--hero-outline-hover);
 }
 
 .uni-input {
@@ -265,13 +312,16 @@ input[type="number"] {
   background: var(--border-strong);
 }
 
-/* Signature Warm Porcelain "Проездной" Pass Ticket */
+/* Signature "Проездной" Pass Ticket */
 .pass-ticket {
   border-radius: 22px;
-  background: #FFFCF6;
-  color: #352A3D;
+  background: var(--pass-bg);
+  color: var(--pass-text);
   overflow: hidden;
-  border: 1px solid #E5DED2;
+  border: 1px solid var(--pass-border);
+  box-shadow: 0 18px 44px rgba(42, 20, 32, 0.14);
+}
+html.dark .pass-ticket {
   box-shadow: 0 18px 44px rgba(53, 42, 61, 0.22);
 }
 .pass-ticket-perf {
@@ -339,7 +389,7 @@ html.theme-transitioning *::after {
   width: var(--wave-size);
   height: var(--wave-size);
   border: 2px solid var(--tea);
-  box-shadow: 0 0 20px rgba(197, 203, 131, 0.4);
+  box-shadow: 0 0 20px var(--wave-glow);
   will-change: transform, opacity;
   animation: themeWaveRing 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }

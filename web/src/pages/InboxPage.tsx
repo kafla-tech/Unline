@@ -542,7 +542,7 @@ export const InboxPage: React.FC<{ initialTab?: InboxTab }> = ({ initialTab = "N
                   {selected.roomMeta.roomNumber && (
                     <span
                       className="shrink-0 rounded-lg px-2.5 py-1 font-mono text-sm font-extrabold"
-                      style={{ backgroundColor: "rgba(197, 203, 131, 0.18)", color: "var(--tea)" }}
+                      style={{ backgroundColor: "var(--tea-badge-bg)", color: "var(--tea)" }}
                     >
                       {selected.roomMeta.roomNumber}
                     </span>

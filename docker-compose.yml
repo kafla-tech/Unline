@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniline_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-change_me_postgres_superuser}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - uniline_pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uniline_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AUTH_DATABASE_URL: postgresql+psycopg://${AUTH_DB_USER:-uniline_auth_user}:${AUTH_DB_PASSWORD:-change_me_auth_db_pass}@postgres:5432/${AUTH_DB_NAME:-uniline_auth}
+      ACADEMIC_DATABASE_URL: postgresql+psycopg://${ACADEMIC_DB_USER:-uniline_academic_user}:${ACADEMIC_DB_PASSWORD:-change_me_academic_db_pass}@postgres:5432/${ACADEMIC_DB_NAME:-uniline_academic}
+      HOST: 0.0.0.0
+      PORT: 8000
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - uniline_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  uniline_pgdata:
+  uniline_storage:

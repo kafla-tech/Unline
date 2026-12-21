@@ -1,6 +1,6 @@
 # UniLine — Full University Management System
 
-**UniLine** — полноценная информационная система управления университетом с единым FastAPI Backend, архитектурой **двух раздельных баз данных PostgreSQL** (`uniline_auth` и `uniline_academic`), нативным **Android-приложением** (Kotlin + Jetpack Compose + Material 3 + Room Offline Mode) и **Веб-порталом** (React + TypeScript + Vite + Tailwind CSS).
+**UniLine** — полноценная информационная система управления университетом с единым FastAPI Backend, архитектурой **двух раздельных баз данных PostgreSQL** (`uniline_auth` и `uniline_academic`), учебным **Android-приложением** (Java + XML, локальные данные) и **Веб-порталом** (React + TypeScript + Vite + Tailwind CSS).
 
 ---
 
@@ -8,7 +8,7 @@
 
 ```text
 UNILINE/
-├── android/                 # Нативное Android-приложение (Kotlin, Jetpack Compose, Room, Retrofit, WorkManager)
+├── android/                 # Учебное Android-приложение (Java, XML, SharedPreferences)
 ├── backend/                 # FastAPI REST API, SQLAlchemy 2.0, Alembic, Argon2id, PyJWT, pytest
 │   ├── app/
 │   │   ├── api/             # auth, users, university, schedule, grades, attendance, assignments, extras, analytics
@@ -83,16 +83,11 @@ cd backend
 
 ---
 
-## 3. Подключение физического Android-смартфона по Wi-Fi
+## 3. Учебное приложение Android
 
-1. Откройте порты `8000` и `5173` в Windows Firewall (запуск от имени администратора):
-   ```powershell
-   .\scripts\setup-firewall.ps1
-   ```
-2. Узнайте локальный IPv4-адрес компьютера (`ipconfig`), например `192.168.1.50`.
-3. В Android-приложении на экране входа (или в разделе **Профиль → Адрес сервера API**) укажите:
-   - Для Android Emulator: `http://10.0.2.2:8000/api/v1/`
-   - Для физического телефона в той же Wi-Fi сети: `http://192.168.1.50:8000/api/v1/`
+Мобильная версия работает автономно. В приложении можно переключаться между ролями студента, преподавателя и администратора. Расписание, оценки, посещаемость, задания и заметки сохраняются на устройстве через SharedPreferences. Авторизация через FastAPI и синхронизация с веб-порталом не используются.
+
+Для запуска достаточно Android 8.0 или новее. Подробности — в [android/README.md](android/README.md).
 
 ---
 

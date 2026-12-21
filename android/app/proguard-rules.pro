@@ -1,2 +1,0 @@
--keepattributes Signature,InnerClasses,EnclosingMethod
--keep class com.uniline.app.data.remote.** { *; }
